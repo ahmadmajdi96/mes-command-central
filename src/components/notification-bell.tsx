@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { Bell } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -7,6 +8,7 @@ import { useSession } from "@/hooks/use-session";
 import { formatDistanceToNow } from "date-fns";
 
 export function NotificationBell() {
+  const navigate = useNavigate();
   const { user } = useSession();
   const { data: items = [] } = useNotifications(50);
   const markAll = useMarkAllRead();
@@ -53,13 +55,16 @@ export function NotificationBell() {
             return (
               <button
                 key={n.id}
-                onClick={() => user && markOne.mutate({ id: n.id, userId: user.id, currentReadBy: n.read_by ?? [] })}
+                onClick={() => {
+                  if (user && !isRead) markOne.mutate({ id: n.id, userId: user.id, currentReadBy: n.read_by ?? [] });
+                  if (n.entity_table === "product_requests" && n.entity_id) void navigate({ to: "/requests/$id", params: { id: n.entity_id } });
+                }}
                 className={`flex w-full items-start gap-2 border-b border-border/40 px-3 py-2 text-left text-xs hover:bg-card/60 ${isRead ? "opacity-70" : ""}`}
               >
                 {!isRead && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
                 <div className="min-w-0 flex-1">
                   <div className="font-medium capitalize">
-                    {n.entity_table.replace(/_/g, " ")} {n.action}
+                    {n.summary || `${n.entity_table.replace(/_/g, " ")} ${n.action}`}
                   </div>
                   <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
                     {n.entity_id?.slice(0, 8) ?? "—"} · {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}

@@ -1596,6 +1596,7 @@ export type Database = {
       }
       product_requests: {
         Row: {
+          validation_task: string | null
           created_at: string
           delivery_error: string | null
           delivery_status: string | null
@@ -1828,6 +1829,7 @@ export type Database = {
       }
       products: {
         Row: {
+          validation_required: boolean
           acceptance_criteria: Json
           attachments: Json
           batching_limit: number
@@ -1846,6 +1848,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          validation_required: boolean
           acceptance_criteria?: Json
           attachments?: Json
           batching_limit?: number
@@ -1864,6 +1867,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          validation_required?: boolean
           acceptance_criteria?: Json
           attachments?: Json
           batching_limit?: number
@@ -3292,6 +3296,8 @@ export type Database = {
       }
     }
     Functions: {
+      oms_reorder_return: { Args: { _return_id:string }; Returns: Database["public"]["Tables"]["sales_orders"]["Row"] }
+      oms_create_order: { Args: { _header: Json; _lines: Json }; Returns: Database["public"]["Tables"]["sales_orders"]["Row"] }
       allocate_line: {
         Args: { _line: string; _location: string; _qty: number }
         Returns: string

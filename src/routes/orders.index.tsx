@@ -1,6 +1,7 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Plus, Search, Filter, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { StatusPill } from "@/components/status-pill";
 import { PageHeader, DataTable } from "@/components/page-shell";
 import { CSVExportButton } from "@/components/csv-export-button";
@@ -31,11 +32,8 @@ export const Route = createFileRoute("/orders/")({
   component: OrdersList,
 });
 
-const statusFilters = ["all", ...orderStatusOptions];
 
 function OrdersList() {
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState<string>("all");
   const [openNew, setOpenNew] = useState(false);
   const access = useOperationAccess("orders");
   const [editing, setEditing] = useState<OrderWithCustomer | null>(null);
@@ -56,16 +54,8 @@ function OrdersList() {
     | { ids: string[]; clear: () => void; targetStatus: string; label: string; variant?: "destructive" }
   >(null);
 
-  const filtered = useMemo(() => {
-    return orders.filter((o) => {
-      if (status !== "all" && o.status !== status) return false;
-      if (q) {
-        const c = (o.customer?.name ?? "").toLowerCase();
-        return o.number.toLowerCase().includes(q.toLowerCase()) || c.includes(q.toLowerCase());
-      }
-      return true;
-    });
-  }, [q, status, orders]);
+  const register = useRecordFilters(orders, { name:"orders",  });
+  const filtered = register.rows;
 
   const analytics = useMemo(() => {
     const total = orders.length;
@@ -134,25 +124,9 @@ function OrdersList() {
       <AnalyticsCards cards={analytics} />
 
 
-      <div className="glass-panel flex flex-wrap items-center gap-3 rounded-2xl p-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by order # or customer…"
-            className="h-9 w-full rounded-lg border border-border/60 bg-card/60 pl-8 pr-3 text-sm focus:border-primary/50 focus:outline-none" />
-        </div>
-        <div className="flex items-center gap-1 overflow-x-auto">
-          <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-          {statusFilters.map((s) => (
-            <button key={s} onClick={() => setStatus(s)}
-              className={`rounded-lg px-2.5 py-1 text-[11px] capitalize whitespace-nowrap ${status === s ? "bg-primary/15 text-primary border border-primary/30" : "border border-transparent text-muted-foreground hover:text-foreground"}`}>
-              {s.replace("_", " ")}
-            </button>
-          ))}
-        </div>
-      </div>
+      {register.toolbar}
 
-      <DataTable<OrderWithCustomer>
+      <DataTable<OrderWithCustomer> externalFilters filterKey={register.filterKey}
         rows={filtered}
         getRowId={(o) => o.id}
         defaultSort={{ key: "orderDate", dir: "desc" }}

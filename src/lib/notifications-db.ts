@@ -30,6 +30,7 @@ export function useNotifications(limit = 50) {
       return (data ?? []) as unknown as AppNotification[];
     },
     refetchOnWindowFocus: false,
+    refetchInterval: 30000,
   });
 }
 

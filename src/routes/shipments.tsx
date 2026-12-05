@@ -1,3 +1,4 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { trackingUrl } from "@/lib/tracking";
 import { StatusPill } from "@/components/status-pill";
@@ -7,7 +8,7 @@ import { CSVExportButton } from "@/components/csv-export-button";
 import { AnalyticsCards } from "@/components/analytics-cards";
 import { FormDialog } from "@/components/form-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Plus, Truck, Search, Pencil, Trash2 } from "lucide-react";
+import { Plus, Truck, Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -28,11 +29,8 @@ export const Route = createFileRoute("/shipments")({
   component: ShipmentsPage,
 });
 
-const filters = ["all", ...shipmentStatusOptions];
 
 function ShipmentsPage() {
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("all");
   const [openNew, setOpenNew] = useState(false);
   const access = useOperationAccess("shipments");
   const [editing, setEditing] = useState<ShipmentWithOrder | null>(null);
@@ -52,16 +50,8 @@ function ShipmentsPage() {
     return customers.find((c) => c.id === o.customer_id)?.name ?? "";
   };
 
-  const filtered = useMemo(() => shipments.filter((s) => {
-    if (status !== "all" && s.status !== status) return false;
-    if (q) {
-      const t = q.toLowerCase();
-      return s.number.toLowerCase().includes(t)
-        || (s.carrier ?? "").toLowerCase().includes(t)
-        || (s.tracking ?? "").toLowerCase().includes(t);
-    }
-    return true;
-  }), [q, status, shipments]);
+  const register = useRecordFilters(shipments, { name:"shipments",  });
+  const filtered = register.rows;
 
   const analytics = useMemo(() => {
     const draft = shipments.filter((s) => s.status === "draft").length;
@@ -117,24 +107,9 @@ function ShipmentsPage() {
       <AnalyticsCards cards={analytics} />
 
 
-      <div className="glass-panel flex flex-wrap items-center gap-3 rounded-2xl p-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder="Search shipment #, carrier, tracking…"
-            className="h-9 w-full rounded-lg border border-border/60 bg-card/60 pl-8 pr-3 text-sm focus:border-primary/50 focus:outline-none" />
-        </div>
-        <div className="flex items-center gap-1">
-          {filters.map((s) => (
-            <button key={s} onClick={() => setStatus(s)}
-              className={`rounded-lg px-2.5 py-1 text-[11px] capitalize ${status === s ? "bg-primary/15 text-primary border border-primary/30" : "border border-transparent text-muted-foreground hover:text-foreground"}`}>
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
+      {register.toolbar}
 
-      <DataTable<ShipmentWithOrder>
+      <DataTable<ShipmentWithOrder> externalFilters filterKey={register.filterKey}
         rows={filtered}
         defaultSort={{ key: "num", dir: "asc" }}
         empty={isLoading ? "Loading…" : "No shipments"}

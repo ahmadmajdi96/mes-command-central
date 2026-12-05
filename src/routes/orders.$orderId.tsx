@@ -1,3 +1,4 @@
+import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Edit, Trash2, XCircle, Truck } from "lucide-react";
 import { StatusPill } from "@/components/status-pill";
@@ -68,7 +69,7 @@ function OrderDetail() {
     const cost = Number(line.product?.standard_cost ?? 0);
     const revenue = qty * unit;
     const costTotal = qty * cost;
-    return { line, qty, unit, cost, revenue, costTotal, margin: revenue - costTotal };
+    return { created_at:line.created_at,status:line.status,line, qty, unit, cost, revenue, costTotal, margin: revenue - costTotal };
   });
   const totals = computed.reduce(
     (a, r) => ({ revenue: a.revenue + r.revenue, cost: a.cost + r.costTotal, margin: a.margin + r.margin }),
@@ -124,7 +125,7 @@ function OrderDetail() {
             <p className="text-xs text-muted-foreground">No lines on this order yet.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <RecordRegister rows={computed} options={{name:"order lines"}}>{visible => (<table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                     <th className="pb-2 font-medium">Product</th>
@@ -136,10 +137,10 @@ function OrderDetail() {
                     <th className="pb-2 font-medium text-right">Cost</th>
                     <th className="pb-2 font-medium text-right">Margin</th>
                     <th className="pb-2 font-medium">Status</th>
-                  </tr>
+                  <th scope="col" className="px-2 text-left font-medium">Created</th></tr>
                 </thead>
                 <tbody>
-                  {computed.map(({ line, qty, unit, cost, revenue, costTotal, margin }) => {
+                  {visible.map(({ line, qty, unit, cost, revenue, costTotal, margin }) => {
                     const dirty = editingQty[line.id] !== undefined && editingQty[line.id] !== Number(line.qty);
                     return (
                       <tr key={line.id} className="border-b border-border/30">
@@ -184,7 +185,7 @@ function OrderDetail() {
                         <td className="py-3 text-right font-mono text-xs text-muted-foreground">{currency} {costTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                         <td className={`py-3 text-right font-mono text-sm ${margin >= 0 ? "text-success" : "text-destructive"}`}>{currency} {margin.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                         <td className="py-3"><StatusPill status={line.status} /></td>
-                      </tr>
+                      <td className="px-2"><CreatedTime row={line}/></td></tr>
                     );
                   })}
                 </tbody>
@@ -197,7 +198,7 @@ function OrderDetail() {
                     <td></td>
                   </tr>
                 </tfoot>
-              </table>
+              </table>)}</RecordRegister>
             </div>
           )}
           {so.notes && (

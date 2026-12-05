@@ -65,19 +65,20 @@ export function getOperationAccess(grants: Record<Action, boolean> | undefined) 
 }
 
 export function describeWriteError(error: unknown, action: string) {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string" && error.message.startsWith("Cannot issue order for ")) return error.message;
   if (typeof error === "object" && error !== null && "code" in error && error.code === "42501") {
     return `You don’t have permission to ${action}. Contact your OMS administrator.`;
   }
   return `Could not ${action}. Try again.`;
 }
 
-export function useOperationAccess(resource: "orders" | "shipments") {
+export function useOperationAccess(resource: "orders" | "shipments" | "requests") {
   const { user } = useSession();
   const query = useQuery({
     queryKey: ["operation-access", user?.id, resource],
     enabled: !!user,
     queryFn: async (): Promise<Record<Action, boolean>> => {
-      const resources = resource === "orders" ? ["orders"] : ["shipments", "fulfillments"];
+      const resources = resource === "requests" ? ["requests","orders","production_orders","batches","products"] : resource === "orders" ? ["orders"] : ["shipments", "fulfillments"];
       const checks = await Promise.all(ACTIONS.map(async (action) => {
         const { data, error } = await supabase.rpc("app_can_any", { _res: resources, _act: action });
         if (error) throw error;

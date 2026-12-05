@@ -55,7 +55,7 @@ export function useCreateProductRequest() {
 export function useUpdateProductRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: Partial<ProductRequest> }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Omit<ProductRequest,"validation_task">> }) => {
       const { data, error } = await supabase.from("product_requests").update(patch).eq("id", id).select().single();
       if (error) throw error;
       await logAudit("product_request.update", id, `Status → ${data.status}`);
@@ -63,6 +63,25 @@ export function useUpdateProductRequest() {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: productRequestsKey }),
     onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useStartRequestReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("product_requests").update({ status: "in_review" })
+        .eq("id", id).eq("direction", "inbound").eq("status", "pending").is("validation_task", null)
+        .select("id").single();
+      if (error) throw error;
+      await addRequestEvent(id, "request.started", "pending", "in_review");
+    },
+    onSuccess: (_, id) => {
+      qc.invalidateQueries({ queryKey: productRequestsKey });
+      qc.invalidateQueries({ queryKey: ["product_request", id] });
+      qc.invalidateQueries({ queryKey: ["request_events", id] });
+    },
+    onError: () => toast.error("Could not start review. Refresh the request and check your access."),
   });
 }
 
@@ -77,7 +96,7 @@ export function useApproveRequest() {
       const { data, error } = await supabase
         .from("product_requests")
         .update({ status: "approved" as never })
-        .eq("id", id)
+        .eq("id", id).eq("direction", "inbound").in("status", ["pending","in_review"]).is("validation_task", null)
         .select()
         .single();
       if (error) throw error;
@@ -93,6 +112,7 @@ export function useApproveRequest() {
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: productRequestsKey });
+      qc.invalidateQueries({ queryKey: ["product_request", v.id] });
       qc.invalidateQueries({ queryKey: ["request_events", v.id] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -108,7 +128,7 @@ export function useRejectRequest() {
       const { data, error } = await supabase
         .from("product_requests")
         .update({ status: "rejected" as never })
-        .eq("id", id)
+        .eq("id", id).eq("direction", "inbound").in("status", ["pending","in_review"]).is("validation_task", null)
         .select()
         .single();
       if (error) throw error;
@@ -118,6 +138,7 @@ export function useRejectRequest() {
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: productRequestsKey });
+      qc.invalidateQueries({ queryKey: ["product_request", v.id] });
       qc.invalidateQueries({ queryKey: ["request_events", v.id] });
     },
     onError: (e: Error) => toast.error(e.message),

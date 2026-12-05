@@ -1,3 +1,4 @@
+import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
@@ -90,26 +91,26 @@ function CustomerDetail() {
         <h3 className="mb-3 text-sm font-semibold">Orders</h3>
         {custOrders.length === 0 ? <p className="text-xs text-muted-foreground">No orders yet.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <RecordRegister rows={custOrders} options={{name:"orders"}}>{visible => (<table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="pb-2 font-medium">Order</th>
                   <th className="pb-2 font-medium">Due</th>
                   <th className="pb-2 font-medium">Status</th>
                   <th className="pb-2 font-medium text-right">Total</th>
-                </tr>
+                <th scope="col" className="px-2 text-left font-medium">Created</th></tr>
               </thead>
               <tbody>
-                {custOrders.map(o => (
+                {visible.map(o => (
                   <tr key={o.id} className="border-b border-border/30">
                     <td className="py-3"><Link to="/orders/$orderId" params={{ orderId: o.id }} className="font-mono text-xs text-primary hover:underline">{o.number}</Link></td>
                     <td className="py-3 font-mono text-xs">{o.due_date ?? "—"}</td>
                     <td className="py-3"><StatusPill status={o.status} /></td>
                     <td className="py-3 text-right font-mono text-sm">${Number(o.total ?? 0).toLocaleString()}</td>
-                  </tr>
+                  <td className="px-2"><CreatedTime row={o}/></td></tr>
                 ))}
               </tbody>
-            </table>
+            </table>)}</RecordRegister>
           </div>
         )}
       </Panel>

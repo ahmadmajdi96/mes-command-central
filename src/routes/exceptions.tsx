@@ -1,3 +1,4 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Plus, ArrowUpCircle } from "lucide-react";
@@ -57,12 +58,13 @@ function ExceptionsPage() {
   const who = (id: string | null) => { const p = people.find((x) => x.id === id); return p ? (p.display_name || p.email) : "Unassigned"; };
   const age = (e: OrderException) => { const h = ageHours(e.created_at); return h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`; };
 
+  const register = useRecordFilters(filtered, {name:"exceptions"});
   return (
     <div className="space-y-5">
       <PageHeader title="Exceptions" subtitle={isLoading ? "Loading…" : `${open.length} open · ${rows.length} total`}
         actions={<>
           <button onClick={() => escalate.mutate(undefined)} className="inline-flex items-center gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs text-warning"><ArrowUpCircle className="h-3.5 w-3.5" /> Run escalator</button>
-          <CSVExportButton filename={`exceptions-${q}`} rows={filtered} columns={[
+          <CSVExportButton filename={`exceptions-${q}`} rows={register.rows} columns={[
             { key: "number", label: "Number" }, { key: "title", label: "Title" }, { key: "type", label: "Type" }, { key: "severity", label: "Severity" },
             { key: "status", label: "Status" }, { key: "owner", label: "Owner", get: (r) => who(r.owner_id) }, { key: "order", label: "Order", get: (r) => ord(r.order_id)?.number ?? "" },
             { key: "age", label: "Age hours", get: (r) => Math.round(ageHours(r.created_at)) }, { key: "escalation_level", label: "Escalation level" }, { key: "resolution", label: "Resolution" },
@@ -75,7 +77,7 @@ function ExceptionsPage() {
       <div className="glass-panel flex flex-wrap gap-1 rounded-2xl p-3">
         {QUEUES.map((x) => <button key={x} onClick={() => setQ(x)} className={`rounded-lg px-2.5 py-1 text-[11px] ${q === x ? "border border-primary/30 bg-primary/15 text-primary" : "border border-transparent text-muted-foreground"}`}>{x}</button>)}
       </div>
-      <DataTable<OrderException> rows={filtered} defaultSort={{ key: "age", dir: "desc" }} empty="Nothing in this queue" columns={[
+      <DataTable<OrderException> rows={register.rows} toolbar={register.toolbar} externalFilters filterKey={register.filterKey} defaultSort={{ key: "age", dir: "desc" }} empty="Nothing in this queue" columns={[
         { key: "number", label: "Exception", sortAccessor: (r) => r.number, render: (r) => <button onClick={() => setEdit(r)} className="font-mono text-xs text-primary hover:underline">{r.number}</button> },
         { key: "title", label: "Title", render: (r) => <span className="text-xs">{r.title}<span className="block text-[10px] capitalize text-muted-foreground">{r.type.replace(/_/g, " ")} · {r.source}</span></span> },
         { key: "order", label: "Order", render: (r) => { const o = ord(r.order_id); return o ? <Link to="/orders/$orderId" params={{ orderId: o.id }} className="font-mono text-xs text-primary hover:underline">{o.number}</Link> : <span className="text-xs text-muted-foreground">—</span>; } },

@@ -6,6 +6,7 @@ import { productTypeOptions } from "@/lib/oms-db";
 import type { ProductAttachment } from "@/lib/product-attachments";
 
 export type NewProductValues = {
+  validation: string;
   sku: string;
   name: string;
   description: string;
@@ -52,6 +53,7 @@ export function NewProductDialog({
   const rmFile = (i: number) => setV((s) => ({ ...s, files: s.files.filter((_, idx) => idx !== i) }));
 
   const submit = async () => {
+    if (!["required","skip"].includes(v.validation)) return toast.error("Choose whether this product requires validation");
     if (!v.sku.trim()) return toast.error("SKU is required");
     if (!v.name.trim()) return toast.error("Name is required");
     if (!(v.sale_price >= 0) || Number.isNaN(v.sale_price)) return toast.error("Sale price must be non-negative");
@@ -70,11 +72,27 @@ export function NewProductDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="max-w-3xl max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0">
+        <DialogHeader className="border-b border-border px-5 py-4 text-left sm:px-6">
           <DialogTitle>New Product</DialogTitle>
         </DialogHeader>
-        <div className="space-y-4">
+        <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">Product validation <span className="text-muted-foreground">*</span></legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {([
+                ["required", "Request validation", "Require PLMS, RMS and QMS approval before sale."],
+                ["skip", "Skip validation", "Make this product available for sales orders immediately."],
+              ] as const).map(([value, title, detail]) => (
+                <label key={value} className={"flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary " +
+                  (v.validation === value ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted/40")}>
+                  <input type="radio" name="product-validation" required value={value} checked={v.validation === value}
+                    onChange={() => setV(s => ({ ...s, validation: value }))} className="mt-0.5 size-4 shrink-0 accent-primary" />
+                  <span><span className="block text-sm font-semibold">{title}</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{detail}</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="grid gap-3 md:grid-cols-2">
             <TextField label="SKU *" value={v.sku} onChange={(x) => setV((s) => ({ ...s, sku: x }))} placeholder="VLV-8-CS" />
             <TextField label="Name *" value={v.name} onChange={(x) => setV((s) => ({ ...s, name: x }))} />
@@ -111,12 +129,11 @@ export function NewProductDialog({
 
           <FileUploader files={v.files} onAdd={(fs) => setV((s) => ({ ...s, files: [...s.files, ...fs] }))} onRemove={rmFile} />
 
-          <p className="text-[11px] text-muted-foreground">A request will be created and delivered to EMS automatically.</p>
         </div>
-        <DialogFooter>
-          <button onClick={() => onOpenChange(false)} className="rounded-lg border border-border/60 px-3 py-1.5 text-xs">Cancel</button>
+        <DialogFooter className="flex-row justify-end gap-2 border-t border-border bg-card px-5 py-3 sm:px-6">
+          <button onClick={() => onOpenChange(false)} className="min-h-9 rounded-md border border-border px-3 text-sm hover:bg-muted">Cancel</button>
           <button onClick={submit} disabled={busy}
-            className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs text-primary disabled:opacity-50">
+            className="min-h-9 rounded-md bg-foreground px-4 text-sm font-semibold text-background hover:opacity-85 disabled:opacity-50">
             {busy ? "Saving…" : "Create product"}
           </button>
         </DialogFooter>
@@ -127,7 +144,7 @@ export function NewProductDialog({
 
 function seed(): NewProductValues {
   return {
-    sku: "", name: "", description: "", uom: "EA", type: "finished",
+    validation: "", sku: "", name: "", description: "", uom: "EA", type: "finished",
     standard_cost: 0, sale_price: 0, lead_time: 0, batching_limit: 0, reorder_point: 0,
     specifications: [], acceptance_criteria: [], files: [],
   };
@@ -151,7 +168,7 @@ export function ListEditor({
         <input value={draft} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onAdd(); } }}
           placeholder={placeholder}
-          className="h-9 flex-1 rounded-lg border border-border/60 bg-card/60 px-2 text-sm focus:border-primary/50 focus:outline-none" />
+          className="h-9 min-w-0 flex-1 rounded-lg border border-border/60 bg-card/60 px-2 text-sm focus:border-primary/50 focus:outline-none" />
         <button type="button" onClick={onAdd}
           className="flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs text-primary">
           <Plus className="h-3.5 w-3.5" /> Add
@@ -229,30 +246,30 @@ export function FileUploader({
 
 function TextField({ label, value, onChange, placeholder, type = "text" }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
   return (
-    <div>
-      <label className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{label}</label>
-      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-        className="mt-1 h-9 w-full rounded-lg border border-border/60 bg-card/60 px-2 text-sm focus:border-primary/50 focus:outline-none" />
-    </div>
+    <label className="block">
+      <span className="text-xs font-medium">{label}</span>
+      <input aria-label={label} type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        className="mt-1 h-9 w-full rounded-lg border border-border bg-card px-2 text-sm focus-visible:outline-2 focus-visible:outline-primary" />
+    </label>
   );
 }
 function TextAreaField({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
-    <div>
-      <label className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{label}</label>
-      <textarea rows={3} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-        className="mt-1 w-full rounded-lg border border-border/60 bg-card/60 p-2 text-sm focus:border-primary/50 focus:outline-none" />
-    </div>
+    <label className="block">
+      <span className="text-xs font-medium">{label}</span>
+      <textarea aria-label={label} rows={3} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        className="mt-1 w-full rounded-lg border border-border bg-card p-2 text-sm focus-visible:outline-2 focus-visible:outline-primary" />
+    </label>
   );
 }
 function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <div>
-      <label className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{label}</label>
-      <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="mt-1 h-9 w-full rounded-lg border border-border/60 bg-card/60 px-2 text-sm focus:border-primary/50 focus:outline-none">
+    <label className="block">
+      <span className="text-xs font-medium">{label}</span>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
+        className="mt-1 h-9 w-full rounded-lg border border-border bg-card px-2 text-sm focus-visible:outline-2 focus-visible:outline-primary">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
-    </div>
+    </label>
   );
 }

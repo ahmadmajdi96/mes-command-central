@@ -108,7 +108,7 @@ export function useProducts() {
 export function useCreateProduct() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: Partial<Product> & { sku: string; name: string }) => {
+    mutationFn: async (input: Partial<Product> & { sku: string; name: string; validation_required: boolean }) => {
       const { data, error } = await supabase.from("products").insert(input).select().single();
       if (error) throw error;
       await logAudit("product.create", data.id, `Created ${data.sku}`);

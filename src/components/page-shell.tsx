@@ -1,3 +1,4 @@
+import { CreatedTime, creationTime, useRecordFilters } from "./record-filters";
 import { cn } from "@/lib/utils";
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
@@ -48,14 +49,18 @@ export interface Column<T> {
   sortAccessor?: (row: T) => string | number;
 }
 
-export const DEFAULT_PAGE_SIZE = 50;
-export const PAGE_SIZE_OPTIONS = [50, 100, 200, 300];
+export const DEFAULT_PAGE_SIZE = 25;
+export const PAGE_SIZE_OPTIONS = [25, 50, 100, 200, 300];
 
 export function DataTable<T>({
-  columns, rows, empty = "No records", pageSize: initialPageSize = DEFAULT_PAGE_SIZE, defaultSort,
-  getRowId, bulkActions,
+  columns: originalColumns, rows: source, toolbar, filterKey, externalFilters = false, empty = "No records", pageSize: initialPageSize = DEFAULT_PAGE_SIZE, defaultSort,
+  getRowId, bulkActions, mobileRow,
 }: {
   columns: Column<T>[];
+  toolbar?: ReactNode;
+  mobileRow?: (row: T) => ReactNode;
+  filterKey?: string;
+  externalFilters?: boolean;
   rows: T[];
   empty?: string;
   pageSize?: number;
@@ -63,10 +68,28 @@ export function DataTable<T>({
   getRowId?: (row: T) => string;
   bulkActions?: (selected: T[], clear: () => void) => ReactNode;
 }) {
+  const filters = useRecordFilters(externalFilters ? [] : source);
+  const rows = externalFilters ? source : filters.rows;
+  const columns = useMemo(() => {
+    const time: Column<T> = { key: "created_at", label: "Created", sortAccessor: creationTime, render: r => <CreatedTime row={r}/> };
+    const existing = originalColumns.findIndex(c => ["created", "created_at", "at"].includes(c.key) || c.label === "Time");
+    if (existing >= 0) return originalColumns.map((c,i) => i === existing ? { ...time, key:c.key } : c);
+    const actions = originalColumns.findIndex(c => c.key === "actions");
+    const at = actions < 0 ? originalColumns.length : actions;
+    return [...originalColumns.slice(0,at), time, ...originalColumns.slice(at)];
+  }, [originalColumns]);
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(defaultSort ?? null);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const activeFilters = filterKey ?? filters.filterKey;
+  const [previousFilters, recordFilters] = useState(activeFilters);
+  if (previousFilters !== activeFilters) {
+    recordFilters(activeFilters);
+    setPage(0);
+    setSelected(new Set());
+  }
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -119,16 +142,9 @@ export function DataTable<T>({
     });
   };
 
-  if (rows.length === 0) {
-    return (
-      <div className="glass-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
-        <p className="text-sm text-muted-foreground">{empty}</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      {toolbar ?? (!externalFilters && filters.toolbar)}
       {getRowId && bulkActions && selectedRows.length > 0 && (
         <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-xl border-primary/40 bg-primary/5 p-3">
           <div className="text-xs">
@@ -141,7 +157,24 @@ export function DataTable<T>({
       )}
 
       <div className="glass-panel overflow-hidden rounded-2xl">
-        <div className="overflow-x-auto">
+        {mobileRow && <div className="lg:hidden">
+          <label className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
+            Sort by
+            <select className="rounded border border-border bg-card px-2 py-1 text-foreground" value={sort ? sort.key + ":" + sort.dir : ""}
+              onChange={e => {
+                const [key, dir] = e.target.value.split(":");
+                setSort(key ? { key, dir: dir === "desc" ? "desc" : "asc" } : null);
+                setPage(0);
+              }}>
+              <option value="">Default order</option>
+              {columns.filter(c => c.sortAccessor).flatMap(c => (["asc","desc"] as const).map(dir =>
+                <option key={c.key+dir} value={c.key+":"+dir}>{c.label} {dir === "asc" ? "↑" : "↓"}</option>))}
+            </select>
+          </label>
+          {pageRows.length ? <ul className="divide-y divide-border">{pageRows.map((r,i) => <li key={rowId(r,i)}>{mobileRow(r)}</li>)}</ul> :
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">{source.length ? "No matching records" : empty}</p>}
+        </div>}
+        <div className={cn("overflow-x-auto", mobileRow && "hidden lg:block")}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -170,6 +203,7 @@ export function DataTable<T>({
               </tr>
             </thead>
             <tbody>
+              {pageRows.length === 0 && <tr><td colSpan={columns.length + (getRowId ? 1 : 0)} className="p-8 text-center text-muted-foreground">{source.length ? "No matching records" : empty}</td></tr>}
               {pageRows.map((row, i) => {
                 const id = rowId(row, i);
                 const isSel = getRowId ? selected.has(id) : false;
@@ -193,7 +227,7 @@ export function DataTable<T>({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-card/40 px-4 py-2 text-[11px] text-muted-foreground">
           <div className="flex items-center gap-2">
             <span>Rows per page</span>
-            <select
+            <select aria-label="Rows per page"
               value={pageSize}
               onChange={(e) => { setPageSize(Number(e.target.value)); setPage(0); }}
               className="h-7 rounded-md border border-border/60 bg-card/60 px-1.5 text-[11px] focus:border-primary/50 focus:outline-none"
@@ -207,14 +241,14 @@ export function DataTable<T>({
             of <span className="font-mono">{sorted.length}</span>
           </div>
           <div className="flex items-center gap-1">
-            <button onClick={() => setPage(Math.max(0, currentPage - 1))} disabled={currentPage === 0}
+            <button aria-label="Previous page" onClick={() => setPage(Math.max(0, currentPage - 1))} disabled={currentPage === 0}
               className="rounded-md border border-border/60 bg-card/60 p-1 disabled:opacity-40 hover:bg-card">
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
             <span className="font-mono">
               {currentPage + 1} / {totalPages}
             </span>
-            <button onClick={() => setPage(Math.min(totalPages - 1, currentPage + 1))} disabled={currentPage >= totalPages - 1}
+            <button aria-label="Next page" onClick={() => setPage(Math.min(totalPages - 1, currentPage + 1))} disabled={currentPage >= totalPages - 1}
               className="rounded-md border border-border/60 bg-card/60 p-1 disabled:opacity-40 hover:bg-card">
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
