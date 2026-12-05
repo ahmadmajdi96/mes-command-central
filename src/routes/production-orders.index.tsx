@@ -1,6 +1,7 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, useEffect } from "react";
-import { Plus, Search, Factory } from "lucide-react";
+import { Plus, Factory } from "lucide-react";
 import { PageHeader, DataTable } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
 import { FormDialog } from "@/components/form-dialog";
@@ -33,8 +34,6 @@ export const Route = createFileRoute("/production-orders/")({
 const STATUSES: (ProductionOrderStatus | "all")[] = ["all", "planned", "released", "in_progress", "completed", "cancelled"];
 
 function POList() {
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState<ProductionOrderStatus | "all">("all");
   const [openNew, setOpenNew] = useState(false);
   const { data: rows = [], isLoading } = useProductionOrders();
   const { data: products = [] } = useProducts();
@@ -55,15 +54,8 @@ function POList() {
   const productName = (id: string | null) => products.find((p) => p.id === id)?.name ?? "—";
   const soNumber = (id: string | null) => orders.find((o: { id: string; number: string }) => o.id === id)?.number ?? null;
 
-  const filtered = useMemo(() => rows.filter((r) => {
-    if (status !== "all" && r.status !== status) return false;
-    if (q) {
-      const s = q.toLowerCase();
-      const pName = productName(r.product_id).toLowerCase();
-      return (r.number ?? "").toLowerCase().includes(s) || pName.includes(s);
-    }
-    return true;
-  }), [rows, q, status, products]);
+  const register = useRecordFilters(rows, { name:"production orders", text:r => [r.number,productName(r.product_id)].join(" ") });
+  const filtered = register.rows;
 
   const analytics = useMemo(() => {
     const planned = rows.filter((r) => r.status === "planned").length;
@@ -111,23 +103,9 @@ function POList() {
       <AnalyticsCards cards={analytics} />
       <CapacityView orders={rows as any} />
 
-      <div className="glass-panel flex flex-wrap items-center gap-3 rounded-2xl p-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search PO # or product…"
-            className="h-9 w-full rounded-lg border border-border/60 bg-card/60 pl-8 pr-3 text-sm focus:border-primary/50 focus:outline-none" />
-        </div>
-        <div className="flex items-center gap-1 flex-wrap">
-          {STATUSES.map((s) => (
-            <button key={s} onClick={() => setStatus(s)}
-              className={`rounded-lg px-2.5 py-1 text-[11px] capitalize ${status === s ? "bg-primary/15 text-primary border border-primary/30" : "border border-transparent text-muted-foreground hover:text-foreground"}`}>
-              {s.replace("_", " ")}
-            </button>
-          ))}
-        </div>
-      </div>
+      {register.toolbar}
 
-      <DataTable<ProductionOrder>
+      <DataTable<ProductionOrder> externalFilters filterKey={register.filterKey}
         rows={filtered}
         defaultSort={{ key: "created_at", dir: "desc" }}
         empty={isLoading ? "Loading…" : "No production orders yet"}

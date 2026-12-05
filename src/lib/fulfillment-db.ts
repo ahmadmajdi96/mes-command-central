@@ -48,7 +48,7 @@ export function useLineProgressAll() {
   return useQuery({
     queryKey: [...fulKey, "progress"],
     queryFn: async (): Promise<LineProgress[]> => {
-      const { data, error } = await T("v_line_fulfillment").select("*").limit(5000);
+      const { data, error } = await T("oms_line_fulfillment_register").select("*").limit(5000);
       if (error) throw error;
       return (data ?? []) as unknown as LineProgress[];
     },
@@ -61,7 +61,7 @@ export function useOrderFulfillment(orderId: string) {
     queryFn: async () => {
       const [f, p] = await Promise.all([
         T("v_fulfillment_monitor").select("*").eq("order_id", orderId).order("created_at"),
-        T("v_line_fulfillment").select("*").eq("order_id", orderId),
+        T("oms_line_fulfillment_register").select("*").eq("order_id", orderId),
       ]);
       if (f.error) throw f.error;
       if (p.error) throw p.error;

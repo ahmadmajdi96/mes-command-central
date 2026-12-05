@@ -1,3 +1,4 @@
+import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -72,16 +73,16 @@ function WorkflowPage() {
             if (c) save.mutate({ id: c.id, enabled: true, sla_hours: h, version: c.version + 1 }); else save.mutate({ from_status: from, to_status: to, sla_hours: h });
           }} className="flex h-9 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs text-primary disabled:opacity-40"><Plus className="h-3.5 w-3.5" /> Save transition</button>
         </div>
-        <table className="w-full text-xs">
-          <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1 text-left">From</th><th className="text-left">To</th><th className="text-left">SLA</th><th className="text-left">Version</th><th className="text-left">State</th><th /></tr></thead>
-          <tbody>{ts.map((t) => (
+        <RecordRegister rows={ts} options={{name:"transitions",facet:t=>t.enabled?"Allowed":"Blocked"}}>{visible => (<table className="w-full text-xs">
+          <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1 text-left">From</th><th className="text-left">To</th><th className="text-left">SLA</th><th className="text-left">Version</th><th className="text-left">State</th><th /><th scope="col" className="px-2 text-left font-medium">Created</th></tr></thead>
+          <tbody>{visible.map((t) => (
             <tr key={t.id} className="border-t border-border/40">
               <td className="py-1.5 capitalize">{label(t.from_status)}</td><td className="capitalize">{label(t.to_status)}</td>
               <td>{t.sla_hours ? `${t.sla_hours} h` : "—"}</td><td>v{t.version}</td>
               <td className={t.enabled ? "text-success" : "text-muted-foreground"}>{t.enabled ? "Allowed" : "Blocked"}</td>
               <td className="text-right"><button onClick={() => del.mutate(t.id)} aria-label="Remove"><Trash2 className="h-3.5 w-3.5 text-destructive" /></button></td>
-            </tr>))}</tbody>
-        </table>
+            <td className="px-2"><CreatedTime row={t}/></td></tr>))}</tbody>
+        </table>)}</RecordRegister>
       </Panel>
     </div>
   );

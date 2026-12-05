@@ -6,7 +6,7 @@ import { Plus, Trash2, Info } from "lucide-react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useProducts, useCustomers, useCreateOrder, orderStatusOptions, logAudit, ordersKey } from "@/lib/oms-db";
+import { useProducts, useCustomers, orderStatusOptions, logAudit, ordersKey } from "@/lib/oms-db";
 import { useQueryClient } from "@tanstack/react-query";
 
 export type OrderLineInput = {
@@ -19,7 +19,7 @@ export type OrderLineInput = {
 export function NewOrderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { data: products = [] } = useProducts();
   const { data: customers = [] } = useCustomers();
-  const createOrder = useCreateOrder();
+
   const access = useOperationAccess("orders");
   const qc = useQueryClient();
 
@@ -96,29 +96,13 @@ export function NewOrderDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     }
     try {
       setBusy(true);
-      const created = await createOrder.mutateAsync({
-        customer_id: customerId,
-        status,
-        order_date: orderDate,
-        due_date: dueDate || null,
-        total,
-        currency,
-        notes: notes || null,
+      const rows = lines.map(line => ({ ...line, due_date: line.due_date || null }));
+      const { data: created, error } = await supabase.rpc("oms_create_order", {
+        _header: { customer_id: customerId, status, order_date: orderDate, due_date: dueDate || null, total, currency, notes: notes || null },
+        _lines: rows,
       });
-
-      // One sales_order_line per product. Batching is applied later when the order
-      // is sent to production (explodeOrderToProduction reads product.batching_limit).
-      const rows = lines.map((l) => ({
-        order_id: created.id,
-        product_id: l.product_id,
-        qty: Number(l.qty) || 0,
-        unit_price: Number(l.unit_price) || 0,
-        due_date: l.due_date || null,
-        status: "pending",
-      }));
-      const { error } = await supabase.from("sales_order_lines").insert(rows);
       if (error) throw error;
-
+      await logAudit("sales_order.create", created.id, `Created ${created.number}`);
       await logAudit("sales_order.lines", created.id, `Added ${rows.length} line(s)`);
       qc.invalidateQueries({ queryKey: ordersKey });
       toast.success(`Order ${created.number} created — ${rows.length} line(s)`);

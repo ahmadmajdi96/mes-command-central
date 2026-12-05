@@ -1,3 +1,4 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Plus, ArrowRightLeft, Trash2, Timer, Pencil } from "lucide-react";
@@ -40,7 +41,6 @@ function InventoryPage() {
   const [tab, setTab] = useState<Tab>("Stock");
   const [fProduct, setFProduct] = useState("all");
   const [fLoc, setFLoc] = useState("all");
-  const [fStatus, setFStatus] = useState("all");
   const [moveOpen, setMoveOpen] = useState<null | "receipt" | "issue" | "adjustment" | "transfer">(null);
   const [supplyEdit, setSupplyEdit] = useState<Partial<Supply> | null>(null);
 
@@ -65,12 +65,18 @@ function InventoryPage() {
   const lOpts = locs.filter((l) => l.active).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }));
 
   const match = (r: { product_id: string; location_id?: string | null; status?: string }) =>
-    (fProduct === "all" || r.product_id === fProduct) && (fLoc === "all" || r.location_id === fLoc) && (fStatus === "all" || r.status === fStatus);
+    (fProduct === "all" || r.product_id === fProduct) && (fLoc === "all" || r.location_id === fLoc);
   const fLevels = levels.filter(match);
   const fMoves = moves.filter((m) => (fProduct === "all" || m.product_id === fProduct) && (fLoc === "all" || m.location_id === fLoc || m.to_location_id === fLoc));
   const fRes = res.filter(match); const fAlloc = allocs.filter(match); const fSupply = supply.filter(match);
   const fSd = sd.filter((r) => fProduct === "all" || r.product_id === fProduct);
 
+  const fLevelsRegister = useRecordFilters(fLevels, { name:"stock records",text:r=>[pName(r.product_id),lName(r.location_id),...Object.values(r)].join(" ") });
+  const fMovesRegister = useRecordFilters(fMoves, { name:"movements",text:r=>[pName(r.product_id),lName(r.location_id),...Object.values(r)].join(" ") });
+  const fResRegister = useRecordFilters(fRes, { name:"reservations",text:r=>[pName(r.product_id),lName(r.location_id),...Object.values(r)].join(" ") });
+  const fAllocRegister = useRecordFilters(fAlloc, { name:"allocations",text:r=>[pName(r.product_id),lName(r.location_id),...Object.values(r)].join(" ") });
+  const fSupplyRegister = useRecordFilters(fSupply, { name:"supply records",text:r=>[pName(r.product_id),lName(r.location_id),...Object.values(r)].join(" ") });
+  const fSdRegister = useRecordFilters(fSd, { name:"products",text:r=>[pName(r.product_id),...Object.values(r)].join(" ") });
   const newest = levels.reduce<string | null>((m, l) => (!m || l.last_updated > m ? l.last_updated : m), null);
   const cards = [
     { label: "On hand", value: levels.reduce((s, l) => s + Number(l.on_hand), 0).toLocaleString(), accent: "primary" as const },
@@ -112,20 +118,18 @@ function InventoryPage() {
           <select className={sel} value={fLoc} onChange={(e) => setFLoc(e.target.value)}>
             <option value="all">All locations</option>{locs.map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}
           </select>
-          <select className={sel} value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
-            <option value="all">All statuses</option>
-            {[...STATUSES, "active", "released", "expired", "consumed", "allocated", "deallocated", "open", "received", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+
         </div>
       </div>
 
       {tab === "Stock" && <>
-        <div className="flex justify-end"><CSVExportButton filename="inventory" rows={fLevels} columns={[
+        <div className="flex justify-end"><CSVExportButton filename="inventory" rows={fLevelsRegister.rows} columns={[
           { key: "product", label: "Product", get: (r) => pName(r.product_id) }, { key: "location", label: "Location", get: (r) => lName(r.location_id) },
           { key: "on_hand", label: "On hand" }, { key: "reserved", label: "Reserved" }, { key: "available", label: "Available" },
           { key: "status", label: "Status" }, { key: "source_system", label: "Source" }, { key: "last_updated", label: "Last updated" },
         ]} /></div>
-        <DataTable<InventoryLevel> rows={fLevels} empty="No stock yet — use Receive to add stock" columns={[
+        {fLevelsRegister.toolbar}
+        <DataTable<InventoryLevel> rows={fLevelsRegister.rows} externalFilters filterKey={fLevelsRegister.filterKey} empty="No stock yet — use Receive to add stock" columns={[
           { key: "product", label: "Product", sortAccessor: (r) => pName(r.product_id), render: (r) => <span className="text-xs">{pName(r.product_id)}</span> },
           { key: "location", label: "Location", sortAccessor: (r) => lName(r.location_id), render: (r) => <span className="font-mono text-xs">{lName(r.location_id)}</span> },
           { key: "on_hand", label: "On hand", align: "right", sortAccessor: (r) => Number(r.on_hand), render: (r) => <span className="font-mono text-xs">{Number(r.on_hand).toLocaleString()}</span> },
@@ -141,12 +145,13 @@ function InventoryPage() {
       </>}
 
       {tab === "Movements" && <>
-        <div className="flex justify-end"><CSVExportButton filename="inventory-movements" rows={fMoves} columns={[
+        <div className="flex justify-end"><CSVExportButton filename="inventory-movements" rows={fMovesRegister.rows} columns={[
           { key: "at", label: "When" }, { key: "type", label: "Type" }, { key: "product", label: "Product", get: (r) => pName(r.product_id) },
           { key: "from", label: "Location", get: (r) => lName(r.location_id) }, { key: "to", label: "To", get: (r) => lName(r.to_location_id) },
           { key: "qty", label: "Qty" }, { key: "reference", label: "Reference" },
         ]} /></div>
-        <DataTable<Movement> rows={fMoves} empty="No stock movements yet" columns={[
+        {fMovesRegister.toolbar}
+        <DataTable<Movement> rows={fMovesRegister.rows} externalFilters filterKey={fMovesRegister.filterKey} empty="No stock movements yet" columns={[
           { key: "at", label: "When", sortAccessor: (r) => r.at, render: (r) => <span className="text-xs">{new Date(r.at).toLocaleString()}</span> },
           { key: "type", label: "Type", render: (r) => <span className="text-xs capitalize">{r.type}</span> },
           { key: "product", label: "Product", render: (r) => <span className="text-xs">{pName(r.product_id)}</span> },
@@ -159,12 +164,13 @@ function InventoryPage() {
       {tab === "Reservations" && <>
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => expire.mutate(undefined as never)}><Timer className="h-3.5 w-3.5" /> Release expired</button>
-          <CSVExportButton filename="reservations" rows={fRes} columns={[
+          <CSVExportButton filename="reservations" rows={fResRegister.rows} columns={[
             { key: "order_id", label: "Order" }, { key: "product", label: "Product", get: (r) => pName(r.product_id) },
             { key: "loc", label: "Location", get: (r) => lName(r.location_id) }, { key: "qty", label: "Qty" }, { key: "status", label: "Status" }, { key: "expires_at", label: "Expires" },
           ]} />
         </div>
-        <DataTable<Reservation> rows={fRes} empty="No reservations — reserve stock from a sales order" columns={[
+        {fResRegister.toolbar}
+        <DataTable<Reservation> rows={fResRegister.rows} externalFilters filterKey={fResRegister.filterKey} empty="No reservations — reserve stock from a sales order" columns={[
           { key: "order", label: "Order", render: (r) => r.order_id ? <Link to="/orders/$orderId" params={{ orderId: r.order_id }} className="font-mono text-xs text-primary hover:underline">{r.order_id.slice(0, 8)}</Link> : "—" },
           { key: "product", label: "Product", render: (r) => <span className="text-xs">{pName(r.product_id)}</span> },
           { key: "loc", label: "Location", render: (r) => <span className="font-mono text-xs">{lName(r.location_id)}</span> },
@@ -176,11 +182,12 @@ function InventoryPage() {
       </>}
 
       {tab === "Allocations" && <>
-        <div className="flex justify-end"><CSVExportButton filename="allocations" rows={fAlloc} columns={[
+        <div className="flex justify-end"><CSVExportButton filename="allocations" rows={fAllocRegister.rows} columns={[
           { key: "order_id", label: "Order" }, { key: "product", label: "Product", get: (r) => pName(r.product_id) },
           { key: "loc", label: "Location", get: (r) => lName(r.location_id) }, { key: "qty", label: "Qty" }, { key: "status", label: "Status" },
         ]} /></div>
-        <DataTable<Allocation> rows={fAlloc} empty="No allocations — allocate stock from a sales order" columns={[
+        {fAllocRegister.toolbar}
+        <DataTable<Allocation> rows={fAllocRegister.rows} externalFilters filterKey={fAllocRegister.filterKey} empty="No allocations — allocate stock from a sales order" columns={[
           { key: "order", label: "Order", render: (r) => r.order_id ? <Link to="/orders/$orderId" params={{ orderId: r.order_id }} className="font-mono text-xs text-primary hover:underline">{r.order_id.slice(0, 8)}</Link> : "—" },
           { key: "product", label: "Product", render: (r) => <span className="text-xs">{pName(r.product_id)}</span> },
           { key: "loc", label: "Location", render: (r) => <span className="font-mono text-xs">{lName(r.location_id)}</span> },
@@ -193,13 +200,14 @@ function InventoryPage() {
       {tab === "Supply" && <>
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => setSupplyEdit({})}><Plus className="h-3.5 w-3.5" /> Add expected supply</button>
-          <CSVExportButton filename="supply" rows={fSupply} columns={[
+          <CSVExportButton filename="supply" rows={fSupplyRegister.rows} columns={[
             { key: "product", label: "Product", get: (r) => pName(r.product_id) }, { key: "source_type", label: "Source" }, { key: "reference", label: "Reference" },
             { key: "qty", label: "Qty" }, { key: "expected_date", label: "Expected" }, { key: "status", label: "Status" },
           ]} />
         </div>
         <p className="text-[11px] text-muted-foreground">Open production orders are counted as incoming supply automatically.</p>
-        <DataTable<Supply> rows={fSupply} empty="No expected supply recorded" columns={[
+        {fSupplyRegister.toolbar}
+        <DataTable<Supply> rows={fSupplyRegister.rows} externalFilters filterKey={fSupplyRegister.filterKey} empty="No expected supply recorded" columns={[
           { key: "product", label: "Product", render: (r) => <span className="text-xs">{pName(r.product_id)}</span> },
           { key: "loc", label: "Location", render: (r) => <span className="font-mono text-xs">{lName(r.location_id)}</span> },
           { key: "src", label: "Source", render: (r) => <span className="text-xs capitalize">{r.source_type.replace(/_/g, " ")}</span> },
@@ -221,11 +229,12 @@ function InventoryPage() {
       </>}
 
       {tab === "Supply vs Demand" && <>
-        <div className="flex justify-end"><CSVExportButton filename="supply-demand" rows={fSd} columns={[
+        <div className="flex justify-end"><CSVExportButton filename="supply-demand" rows={fSdRegister.rows} columns={[
           { key: "sku", label: "SKU" }, { key: "name", label: "Product" }, { key: "demand", label: "Open demand" }, { key: "reserved", label: "Reserved" },
           { key: "on_hand", label: "On hand" }, { key: "incoming", label: "Incoming" }, { key: "net", label: "Net position", get: (r) => Number(r.on_hand) + Number(r.incoming) - Number(r.demand) },
         ]} /></div>
-        <DataTable<SupplyDemand> rows={fSd} getRowId={(r) => r.product_id} columns={[
+        {fSdRegister.toolbar}
+        <DataTable<SupplyDemand> rows={fSdRegister.rows} externalFilters filterKey={fSdRegister.filterKey} getRowId={(r) => r.product_id} columns={[
           { key: "sku", label: "SKU", sortAccessor: (r) => r.sku, render: (r) => <span className="font-mono text-xs">{r.sku}</span> },
           { key: "name", label: "Product", render: (r) => <span className="text-xs">{r.name}</span> },
           { key: "demand", label: "Open demand", align: "right", sortAccessor: (r) => Number(r.demand), render: (r) => <span className="font-mono text-xs">{Number(r.demand).toLocaleString()}</span> },

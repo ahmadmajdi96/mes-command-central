@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
@@ -45,6 +46,7 @@ const FILTER_LABELS: Array<{ key: Filter; label: string }> = [
 ];
 
 function NotificationsPage() {
+  const navigate = useNavigate();
   const { user } = useSession();
   useRealtimeInvalidate("notifications" as never, [["notifications"]]);
   const { data: items = [], isLoading } = useNotifications(200);
@@ -121,11 +123,11 @@ function NotificationsPage() {
           return (
             <button
               key={n.id}
-              onClick={() =>
-                user && !isRead &&
-                markOne.mutate({ id: n.id, userId: user.id, currentReadBy: n.read_by ?? [] })
-              }
-              className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-card/60 ${
+              onClick={() => {
+                  if (user && !isRead) markOne.mutate({ id: n.id, userId: user.id, currentReadBy: n.read_by ?? [] });
+                  if (n.entity_table === "product_requests" && n.entity_id) void navigate({ to: "/requests/$id", params: { id: n.entity_id } });
+                }}
+                className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-card/60 ${
                 isRead ? "opacity-70" : ""
               }`}
             >

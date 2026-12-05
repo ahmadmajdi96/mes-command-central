@@ -1,3 +1,4 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { PriorityQueuePanel } from "@/components/priority-queue-panel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -50,10 +51,11 @@ function MonitorPage() {
   })), [rows]);
   const cust = (id: string | null) => customers.find((c) => c.id === id)?.name ?? "—";
 
+  const register = useRecordFilters(filtered, {name:"orders"});
   return (
     <div className="space-y-5">
       <PageHeader title="Orchestration Monitor" subtitle={isLoading ? "Loading…" : `${open.length} open orders`}
-        actions={<CSVExportButton filename={`orchestration-${q}`} rows={filtered} columns={[
+        actions={<CSVExportButton filename={`orchestration-${q}`} rows={register.rows} columns={[
           { key: "number", label: "Order" }, { key: "status", label: "Status" }, { key: "channel", label: "Channel" },
           { key: "hours_in_status", label: "Hours in status", get: (r) => Math.round(Number(r.hours_in_status)) }, { key: "sla_hours", label: "SLA h" },
           { key: "failed_steps", label: "Failed steps" }, { key: "unallocated_qty", label: "Unallocated" }, { key: "last_milestone", label: "Last milestone" },
@@ -63,7 +65,7 @@ function MonitorPage() {
       <div className="glass-panel flex flex-wrap gap-1 rounded-2xl p-3">
         {QUEUES.map((x) => <button key={x} onClick={() => setQ(x)} className={`rounded-lg px-2.5 py-1 text-[11px] ${q === x ? "border border-primary/30 bg-primary/15 text-primary" : "border border-transparent text-muted-foreground"}`}>{x}</button>)}
       </div>
-      <DataTable<MonitorRow> rows={filtered} defaultSort={{ key: "age", dir: "desc" }} empty="Nothing in this queue" columns={[
+      <DataTable<MonitorRow> rows={register.rows} toolbar={register.toolbar} externalFilters filterKey={register.filterKey} defaultSort={{ key: "age", dir: "desc" }} empty="Nothing in this queue" columns={[
         { key: "number", label: "Order", sortAccessor: (r) => r.number, render: (r) => <Link to="/orders/$orderId" params={{ orderId: r.id }} className="font-mono text-xs text-primary hover:underline">{r.number}</Link> },
         { key: "customer", label: "Customer", render: (r) => <span className="text-xs">{cust(r.customer_id)}</span> },
         { key: "status", label: "Status", render: (r) => <StatusPill status={r.status} /> },

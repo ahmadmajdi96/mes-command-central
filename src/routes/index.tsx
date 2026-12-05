@@ -1,3 +1,4 @@
+import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { useState } from "react";
 import { NewOrderDialog } from "@/components/new-order-dialog";
 import { useOperationAccess } from "@/lib/permissions";
@@ -134,7 +135,7 @@ function Dashboard() {
           <Link to="/orders" className="text-xs text-primary hover:underline">All orders →</Link>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <RecordRegister rows={recent} options={{name:"recent orders",text:o=>[o.number,findCustomer(o.customer_id)?.name,o.status].join(" ")}}>{visible => (<table className="w-full text-sm">
             <thead>
               <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                 <th className="py-2 pr-4 font-medium">Order</th>
@@ -142,13 +143,13 @@ function Dashboard() {
                 <th className="py-2 pr-4 font-medium">Due</th>
                 <th className="py-2 pr-4 font-medium">Status</th>
                 <th className="py-2 pr-4 font-medium text-right">Total</th>
-              </tr>
+              <th scope="col" className="px-2 text-left font-medium">Created</th></tr>
             </thead>
             <tbody>
               {recent.length === 0 && (
                 <tr><td colSpan={5} className="py-6 text-center text-xs text-muted-foreground">No sales orders yet</td></tr>
               )}
-              {recent.map((o) => (
+              {visible.map((o) => (
                 <tr key={o.id} className="border-t border-border/40 hover:bg-card/40">
                   <td className="py-3 pr-4">
                     <Link to="/orders/$orderId" params={{ orderId: o.id }} className="font-mono text-xs text-primary hover:underline">{o.number}</Link>
@@ -157,10 +158,10 @@ function Dashboard() {
                   <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">{o.due_date ?? "—"}</td>
                   <td className="py-3 pr-4"><StatusPill status={o.status} /></td>
                   <td className="py-3 pr-4 text-right font-mono text-xs">${Number(o.total ?? 0).toLocaleString()}</td>
-                </tr>
+                <td className="px-2"><CreatedTime row={o}/></td></tr>
               ))}
             </tbody>
-          </table>
+          </table>)}</RecordRegister>
         </div>
       </div>
     </div>

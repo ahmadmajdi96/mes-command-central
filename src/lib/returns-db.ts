@@ -229,41 +229,9 @@ export function useDeleteRefund(returnId: string) {
 export function useReorderFromReturn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ returnId, orderId }: { returnId: string; orderId: string }) => {
-      const { data: original, error: e1 } = await supabase
-        .from("sales_orders")
-        .select("*, lines:sales_order_lines(*)")
-        .eq("id", orderId)
-        .single();
-      if (e1) throw e1;
-      const o = original as unknown as { customer_id: string | null; currency: string; notes: string | null; total: number; lines: Array<{ product_id: string | null; qty: number; unit_price: number; description: string | null }> };
-      const { data: userRes } = await supabase.auth.getUser();
-      const { data: newOrder, error: e2 } = await supabase
-        .from("sales_orders")
-        .insert({
-          customer_id: o.customer_id,
-          currency: o.currency,
-          status: "draft",
-          order_date: new Date().toISOString().slice(0, 10),
-          notes: `Re-order from return`,
-          total: o.total,
-          created_by: userRes?.user?.id ?? null,
-        } as never)
-        .select()
-        .single();
-      if (e2) throw e2;
-      const newOrderId = (newOrder as { id: string }).id;
-      if (o.lines?.length) {
-        const lines = o.lines.map((l) => ({
-          sales_order_id: newOrderId,
-          product_id: l.product_id,
-          qty: l.qty,
-          unit_price: l.unit_price,
-          description: l.description,
-        }));
-        await supabase.from("sales_order_lines").insert(lines as never);
-      }
-      await T("returns").update({ reorder_order_id: newOrderId, status: "closed" } as never).eq("id", returnId);
+    mutationFn: async ({ returnId }: { returnId: string; orderId: string }) => {
+      const { data: newOrder, error } = await supabase.rpc("oms_reorder_return", { _return_id:returnId });
+      if (error) throw error;
       await logAudit("return.reorder", returnId, `Cloned to ${(newOrder as { number: string }).number}`);
       return newOrder as unknown as { id: string; number: string };
     },

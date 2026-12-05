@@ -1,3 +1,4 @@
+import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { useState, useEffect, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader, Panel } from "@/components/page-shell";
@@ -140,7 +141,7 @@ function UsersTab() {
 
         {isLoading ? <p className="text-xs text-muted-foreground">Loading…</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <RecordRegister rows={users} options={{name:"users"}}>{visible => (<table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="pb-2 font-medium">Email</th>
@@ -148,17 +149,17 @@ function UsersTab() {
                   <th className="pb-2 font-medium">Roles</th>
                   <th className="pb-2 font-medium">Last sign-in</th>
                   <th className="pb-2 font-medium text-right">Actions</th>
-                </tr>
+                <th scope="col" className="px-2 text-left font-medium">Created</th></tr>
               </thead>
               <tbody>
-                {users.map((u) => (
+                {visible.map((u) => (
                   <UserRow key={u.id} user={u} roles={roles}
                     onReset={() => resetMut.mutate({ id: u.id, email: u.email })}
                     onDelete={() => setConfirmDel(u.id)}
                     onRolesChange={(ids) => rolesMut.mutate({ userId: u.id, roleIds: ids })} />
                 ))}
               </tbody>
-            </table>
+            </table>)}</RecordRegister>
           </div>
         )}
       </Panel>
@@ -249,7 +250,7 @@ function UserRow({ user, roles, onReset, onDelete, onRolesChange }: {
           <button onClick={onDelete} className="rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-[10px] text-destructive"><Trash2 className="h-3 w-3" /></button>
         </div>
       </td>
-    </tr>
+    <td className="px-2"><CreatedTime row={user}/></td></tr>
   );
 }
 

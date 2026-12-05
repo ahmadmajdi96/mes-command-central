@@ -1,6 +1,7 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { PageHeader, DataTable } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
 import { FormDialog } from "@/components/form-dialog";
@@ -21,7 +22,6 @@ export const Route = createFileRoute("/returns/")({
 });
 
 function ReturnsList() {
-  const [q, setQ] = useState("");
   const [openNew, setOpenNew] = useState(false);
   useRealtimeInvalidate("returns" as never, [["returns"]]);
   const { data: returns = [], isLoading } = useReturns();
@@ -29,15 +29,8 @@ function ReturnsList() {
   const create = useCreateReturn();
 
   const orderById = useMemo(() => new Map(orders.map((o) => [o.id, o])), [orders]);
-  const filtered = useMemo(
-    () => returns.filter((r) => {
-      if (!q) return true;
-      const s = q.toLowerCase();
-      const o = orderById.get(r.order_id);
-      return r.number.toLowerCase().includes(s) || (o?.number ?? "").toLowerCase().includes(s) || (r.reason ?? "").toLowerCase().includes(s);
-    }),
-    [returns, q, orderById],
-  );
+  const register = useRecordFilters(returns, { name:"returns", text:r => [r.number,r.reason,orderById.get(r.order_id)?.number].join(" ") });
+  const filtered = register.rows;
 
   const analytics = useMemo(() => {
     const by = (s: string) => returns.filter((r) => r.status === s).length;
@@ -67,19 +60,9 @@ function ReturnsList() {
       />
       <AnalyticsCards cards={analytics} />
 
-      <div className="glass-panel flex items-center gap-3 rounded-2xl p-3">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search RET number, order, reason…"
-            className="h-9 w-full rounded-lg border border-border/60 bg-card/60 pl-8 pr-3 text-sm focus:border-primary/50 focus:outline-none"
-          />
-        </div>
-      </div>
+      {register.toolbar}
 
-      <DataTable<ReturnRow>
+      <DataTable<ReturnRow> externalFilters filterKey={register.filterKey}
         rows={filtered}
         defaultSort={{ key: "created_at", dir: "desc" }}
         empty={isLoading ? "Loading…" : "No returns yet"}

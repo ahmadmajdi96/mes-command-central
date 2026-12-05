@@ -1,3 +1,4 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
@@ -40,11 +41,12 @@ function LocationsPage() {
     { label: "Units on hand", value: levels.reduce((s, l) => s + Number(l.on_hand), 0).toLocaleString(), accent: "accent" as const },
   ], [locs, levels]);
 
+  const register = useRecordFilters(locs, {name:"locations"});
   return (
     <div className="space-y-5">
       <PageHeader title="Locations" subtitle={isLoading ? "Loading…" : `${locs.length} locations`}
         actions={<div className="flex gap-2">
-          <CSVExportButton filename="locations" rows={locs} columns={[
+          <CSVExportButton filename="locations" rows={register.rows} columns={[
             { key: "code", label: "Code" }, { key: "name", label: "Name" }, { key: "type", label: "Type" },
             { key: "priority", label: "Priority" }, { key: "active", label: "Active" }, { key: "address", label: "Address" },
           ]} />
@@ -53,7 +55,7 @@ function LocationsPage() {
           </button>
         </div>} />
       <AnalyticsCards cards={cards} />
-      <DataTable<Location> rows={locs} defaultSort={{ key: "priority", dir: "asc" }} empty="No locations yet — add your first warehouse"
+      <DataTable<Location> rows={register.rows} toolbar={register.toolbar} externalFilters filterKey={register.filterKey} defaultSort={{ key: "priority", dir: "asc" }} empty="No locations yet — add your first warehouse"
         columns={[
           { key: "code", label: "Code", sortAccessor: (l) => l.code, render: (l) => <span className="font-mono text-xs text-primary">{l.code}</span> },
           { key: "name", label: "Name", sortAccessor: (l) => l.name, render: (l) => <span className="text-sm font-medium">{l.name}</span> },

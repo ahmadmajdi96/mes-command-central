@@ -58,13 +58,11 @@ async function processMessage(type: InboundType, raw: unknown): Promise<Record<s
     if (missing.length) fail(`Unknown SKU(s): ${missing.join(", ")}`);
     const lines = p.lines.map((l: any) => { const pr = prods.find((x: any) => x.sku === l.sku); return { product_id: pr.id, qty: l.qty, unit_price: l.unit_price ?? Number(pr.sale_price ?? 0), due_date: p.due_date ?? null }; });
     const total = lines.reduce((s: number, l: any) => s + l.qty * l.unit_price, 0);
-    const o = await db.from("sales_orders").insert({
+    const o = await db.rpc("oms_create_order", { _header: {
       customer_id: cust.id, status: "confirmed", order_date: new Date().toISOString().slice(0, 10), due_date: p.due_date ?? null,
       total, channel: p.channel ?? "api", notes: [p.external_id ? `External ref ${p.external_id}` : null, p.notes].filter(Boolean).join(" · ") || null,
-    }).select("id, number").single();
+    }, _lines: lines });
     if (o.error) fail(o.error.message);
-    const li = await db.from("sales_order_lines").insert(lines.map((l: any) => ({ ...l, order_id: o.data.id })));
-    if (li.error) { await db.from("sales_orders").delete().eq("id", o.data.id); fail(li.error.message); }
     return { order_id: o.data.id, order_number: o.data.number, entity_table: "sales_orders", entity_id: o.data.id };
   }
   if (type === "order.status" || type === "order.cancel") {
@@ -124,8 +122,42 @@ export async function runInbound(id: string) {
 }
 
 /* ------------------------------ Outbound ----------------------------- */
+const reviewReply = z.object({
+  request_id: z.string().uuid(),
+  peer: z.enum(["PLMS", "RMS", "QMS"]),
+  decision: z.enum(["approved", "declined"]).nullable(),
+  reviewer_id: z.string().uuid().nullable(),
+});
+
+async function sendValidation(m: any) {
+  const db = await admin();
+  try {
+    if (!["PLMS", "RMS", "QMS"].includes(m.system)) throw new Error("Unknown validation partner");
+    if (m.message_id !== m.entity_id || m.entity_table !== "product_requests") throw new Error("Invalid validation message identity");
+    const url = new URL(process.env[`OMS_VALIDATION_${m.system}_URL`] || "");
+    const key = process.env[`OMS_VALIDATION_${m.system}_SECRET`];
+    if (!key || key.length < 32) throw new Error("Validation signing key is missing or too short");
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(url.hostname))) throw new Error("Validation endpoint requires HTTPS");
+    const body = JSON.stringify({ request_id: m.entity_id, peer: m.system, sent_at: Date.now(), product: m.payload });
+    const res = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+      headers: { "content-type": "application/json", "x-signature": sign(body, key) }, body });
+    if (!res.ok) throw new Error(`Validation endpoint returned HTTP ${res.status}`);
+    const reply = reviewReply.parse(await res.json());
+    if (reply.peer !== m.system || reply.request_id !== m.entity_id) throw new Error("Unexpected validation receipt");
+    const { error } = await db.rpc("oms_record_review", { _id: reply.request_id, _peer: reply.peer, _decision: reply.decision, _reviewer: reply.reviewer_id });
+    if (error) throw new Error(error.message);
+    return true;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Validation delivery failed";
+    const result = await db.rpc("oms_validation_delivery_failed", { _id:m.entity_id, _peer:m.system, _attempts:m.attempts, _reason:reason });
+    if (result.error) throw new Error("Could not persist validation delivery failure");
+    return false;
+  }
+}
+
 async function sendOne(m: any, ep: any, secret: string) {
   const db = await admin();
+  if (m.message_type === "product.validation") return sendValidation(m);
   if (!ep?.url || !ep.enabled) {
     await db.from("integration_messages").update({ status: "held", error: "Endpoint has no address or is turned off" }).eq("id", m.id);
     return false;
@@ -153,7 +185,7 @@ async function sendOne(m: any, ep: any, secret: string) {
 export async function dispatchDue(limit = 50) {
   const db = await admin();
   const secret = process.env.INTEGRATION_WEBHOOK_SECRET ?? "";
-  const { data: due } = await db.from("integration_messages").select("*").eq("direction", "outbound").in("status", ["pending", "failed"]).or(`next_retry_at.is.null,next_retry_at.lte.${new Date().toISOString()}`).order("created_at").limit(limit);
+  const { data: due } = await db.from("integration_messages").select("*").eq("direction", "outbound").in("status", ["pending", "failed"]).or(`next_retry_at.is.null,next_retry_at.lte.${new Date().toISOString()}`).order("next_retry_at", { nullsFirst: true }).order("created_at").limit(limit);
   const { data: eps } = await db.from("integration_endpoints").select("*");
   let sent = 0, failed = 0;
   for (const m of due ?? []) (await sendOne(m, (eps ?? []).find((e: any) => e.id === m.endpoint_id), secret)) ? sent++ : failed++;

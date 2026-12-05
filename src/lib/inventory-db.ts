@@ -36,7 +36,7 @@ export const useMovements = list<Movement>("movements", "inventory_movements", "
 export const useSupply = list<Supply>("supply", "supply");
 export const useReservations = list<Reservation>("reservations", "reservations");
 export const useAllocations = list<Allocation>("allocations", "allocations");
-export const useSupplyDemand = list<SupplyDemand>("sd", "v_supply_demand", "sku");
+export const useSupplyDemand = list<SupplyDemand>("sd", "oms_supply_demand_register", "sku");
 
 export function useOrderReservations(orderId: string) {
   return useQuery({

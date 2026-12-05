@@ -1,3 +1,4 @@
+import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { PackageCheck } from "lucide-react";
 import { Panel } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
@@ -27,12 +28,12 @@ export function OrderFulfillmentPanel({ orderId, lines }: { orderId: string; lin
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-xs">
+        <RecordRegister rows={prog} options={{name:"order lines",text:p=>label(p.order_line_id)}}>{visible => (<table className="w-full text-xs">
           <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            <tr><th className="py-1 text-left">Product</th><th className="text-right">Ordered</th><th className="text-right">Shipped</th><th className="text-right">In fulfillment</th><th className="text-right">Allocated, waiting</th><th className="text-right">Backorder</th></tr>
+            <tr><th className="py-1 text-left">Product</th><th className="text-right">Ordered</th><th className="text-right">Shipped</th><th className="text-right">In fulfillment</th><th className="text-right">Allocated, waiting</th><th className="text-right">Backorder</th><th scope="col" className="px-2 text-left font-medium">Created</th></tr>
           </thead>
           <tbody>
-            {prog.map((p) => { const bo = backorderOf(p); return (
+            {visible.map((p) => { const bo = backorderOf(p); return (
               <tr key={p.order_line_id} className="border-t border-border/40">
                 <td className="py-1.5">{label(p.order_line_id)}</td>
                 <td className="text-right font-mono">{Number(p.ordered)}</td>
@@ -40,9 +41,9 @@ export function OrderFulfillmentPanel({ orderId, lines }: { orderId: string; lin
                 <td className="text-right font-mono">{Number(p.in_fulfillment)}</td>
                 <td className="text-right font-mono">{Number(p.allocated_open)}</td>
                 <td className={`text-right font-mono ${bo ? "text-warning" : ""}`}>{bo}</td>
-              </tr>); })}
+              <td className="px-2"><CreatedTime row={p}/></td></tr>); })}
           </tbody>
-        </table>
+        </table>)}</RecordRegister>
       </div>
 
       <div className="mt-4 space-y-2">

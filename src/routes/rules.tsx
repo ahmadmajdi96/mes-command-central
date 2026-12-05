@@ -1,3 +1,4 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
@@ -84,11 +85,12 @@ function RulesPage() {
 
   const opt = (arr: { value: string; label: string }[]) => [{ value: "", label: "Any" }, ...arr];
 
+  const register = useRecordFilters(filtered, {name:"rules"});
   return (
     <div className="space-y-5">
       <PageHeader title="Business Rules" subtitle={isLoading ? "Loading…" : `${rules.length} rules · evaluated by priority (lowest first)`}
         actions={<div className="flex gap-2">
-          <CSVExportButton filename="business-rules" rows={filtered} columns={[
+          <CSVExportButton filename="business-rules" rows={register.rows} columns={[
             { key: "name", label: "Name" }, { key: "rule_type", label: "Type" }, { key: "priority", label: "Priority" },
             { key: "cond", label: "Condition", get: (r) => describeCond(r) }, { key: "act", label: "Action", get: (r) => describeAction(r) },
             { key: "active", label: "Active" }, { key: "effective_from", label: "From" }, { key: "effective_to", label: "To" },
@@ -108,7 +110,7 @@ function RulesPage() {
       </div>
 
       {tab === "rules" ? (
-        <DataTable<BusinessRule> rows={filtered} defaultSort={{ key: "priority", dir: "asc" }} empty="No rules yet — orders use location priority by default" columns={[
+        <DataTable<BusinessRule> rows={register.rows} toolbar={register.toolbar} externalFilters filterKey={register.filterKey} defaultSort={{ key: "priority", dir: "asc" }} empty="No rules yet — orders use location priority by default" columns={[
           { key: "priority", label: "Priority", sortAccessor: (r) => r.priority, render: (r) => <span className="font-mono text-xs">{r.priority}</span> },
           { key: "name", label: "Name", sortAccessor: (r) => r.name, render: (r) => <span className="text-sm font-medium">{r.name}</span> },
           { key: "type", label: "Type", render: (r) => <span className="text-xs capitalize">{r.rule_type}</span> },

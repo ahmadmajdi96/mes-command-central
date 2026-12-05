@@ -1,3 +1,4 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, DataTable } from "@/components/page-shell";
@@ -52,10 +53,11 @@ function FulfillmentsPage() {
   const cust = (id?: string | null) => customers.find((c) => c.id === id)?.name ?? "—";
   const prod = (id: string | null) => { const p = products.find((x: any) => x.id === id) as any; return p ? `${p.sku} ${p.name}` : "—"; };
 
+  const register = useRecordFilters(filtered, {name:"fulfillments"});
   return (
     <div className="space-y-5">
       <PageHeader title="Fulfillment Monitor" subtitle={isLoading ? "Loading…" : `${rows.length} fulfillments`}
-        actions={<CSVExportButton filename={`fulfillments-${q}`} rows={filtered} columns={[
+        actions={<CSVExportButton filename={`fulfillments-${q}`} rows={register.rows} columns={[
           { key: "number", label: "Fulfillment" }, { key: "order_number", label: "Order" }, { key: "status", label: "Status" },
           { key: "location_code", label: "Location" }, { key: "total_qty", label: "Units" }, { key: "carrier", label: "Carrier" }, { key: "tracking", label: "Tracking" },
           { key: "hours_in_status", label: "Hours in status", get: (r) => Math.round(Number(r.hours_in_status)) },
@@ -74,7 +76,7 @@ function FulfillmentsPage() {
           { key: "bo", label: "Backorder", align: "right", sortAccessor: (r) => r.backorder, render: (r) => <span className="font-mono text-xs text-warning">{r.backorder}</span> },
         ]} />
       ) : (
-        <DataTable<Fulfillment> rows={filtered} defaultSort={{ key: "age", dir: "desc" }} empty="Nothing in this queue" columns={[
+        <DataTable<Fulfillment> rows={register.rows} toolbar={register.toolbar} externalFilters filterKey={register.filterKey} defaultSort={{ key: "age", dir: "desc" }} empty="Nothing in this queue" columns={[
           { key: "number", label: "Fulfillment", sortAccessor: (r) => r.number, render: (r) => <span className="font-mono text-xs">{r.number}</span> },
           { key: "order", label: "Order", render: (r) => <Link to="/orders/$orderId" params={{ orderId: r.order_id }} className="font-mono text-xs text-primary hover:underline">{r.order_number}</Link> },
           { key: "c", label: "Customer", render: (r) => <span className="text-xs">{cust(r.customer_id)}</span> },

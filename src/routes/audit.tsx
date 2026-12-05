@@ -1,9 +1,9 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader, DataTable } from "@/components/page-shell";
 import { CSVExportButton } from "@/components/csv-export-button";
 import { AnalyticsCards } from "@/components/analytics-cards";
-import { Search } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -45,27 +45,10 @@ function AuditPage() {
     return () => { supabase.removeChannel(ch); };
   }, [qc]);
 
-  const [q, setQ] = useState("");
   const [ent, setEnt] = useState("all");
-  const [action, setAction] = useState("all");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-
   const entities = useMemo(() => ["all", ...Array.from(new Set(audit.map((a) => entityType(a.action)))).sort()], [audit]);
-  const actions = useMemo(() => ["all", ...Array.from(new Set(audit.map((a) => a.action))).sort()], [audit]);
-
-  const filtered = useMemo(() => audit.filter((a) => {
-    if (ent !== "all" && entityType(a.action) !== ent) return false;
-    if (action !== "all" && a.action !== action) return false;
-    if (from && a.at < from) return false;
-    if (to && a.at > `${to}T23:59:59`) return false;
-    if (q) {
-      const s = q.toLowerCase();
-      if (!(a.action.toLowerCase().includes(s) || a.entity.toLowerCase().includes(s) ||
-        (a.detail ?? "").toLowerCase().includes(s) || (a.user_id ?? "").toLowerCase().includes(s))) return false;
-    }
-    return true;
-  }), [audit, q, ent, action, from, to]);
+  const register = useRecordFilters(audit.filter(r => ent === "all" || entityType(r.action) === ent), { name:"events",facetLabel:"Action",facet:r=>r.action });
+  const filtered = register.rows;
 
   const analytics = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -77,10 +60,6 @@ function AuditPage() {
       { label: "Distinct users", value: new Set(audit.map((a) => a.user_id).filter(Boolean)).size, accent: "success" as const },
     ];
   }, [audit]);
-
-  const reset = () => { setQ(""); setEnt("all"); setAction("all"); setFrom(""); setTo(""); };
-  const activeCount = [ent !== "all", action !== "all", !!from, !!to, !!q].filter(Boolean).length;
-  const selectCls = "h-8 rounded-lg border border-border/60 bg-card/60 px-2 text-xs focus:border-primary/50 focus:outline-none";
 
   return (
     <div className="space-y-5">
@@ -105,44 +84,12 @@ function AuditPage() {
 
       <AnalyticsCards cards={analytics} />
 
-      <div className="glass-panel space-y-3 rounded-2xl p-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder="Filter by action, entity, user or detail…"
-            className="h-9 w-full rounded-lg border border-border/60 bg-card/60 pl-8 pr-3 text-sm focus:border-primary/50 focus:outline-none" />
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="flex flex-col gap-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Entity type</span>
-            <select value={ent} onChange={(e) => setEnt(e.target.value)} className={selectCls}>
-              {entities.map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Action</span>
-            <select value={action} onChange={(e) => setAction(e.target.value)} className={selectCls}>
-              {actions.map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">From</span>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={selectCls} />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">To</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={selectCls} />
-          </label>
-        </div>
-        {activeCount > 0 && (
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>{activeCount} filter{activeCount === 1 ? "" : "s"} applied</span>
-            <button onClick={reset} className="rounded-md border border-border/60 bg-card/60 px-2 py-1 hover:bg-card">Reset filters</button>
-          </div>
-        )}
-      </div>
-
-      <DataTable<AuditRow>
+      <label className="block text-xs font-medium">Entity type
+        <select value={ent} onChange={e => setEnt(e.target.value)} className="ml-2 rounded-lg border bg-card px-2 py-1.5">
+          {entities.map(x => <option key={x}>{x}</option>)}</select>
+      </label>
+      {register.toolbar}
+      <DataTable<AuditRow> externalFilters filterKey={register.filterKey}
         rows={filtered}
         defaultSort={{ key: "at", dir: "desc" }}
         columns={[

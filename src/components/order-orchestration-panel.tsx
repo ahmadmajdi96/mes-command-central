@@ -1,3 +1,4 @@
+import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { useState } from "react";
 import { Workflow, PauseCircle, PlayCircle } from "lucide-react";
 import { Panel } from "@/components/page-shell";
@@ -51,17 +52,17 @@ export function OrderOrchestrationPanel({ order, lines }: { order: { id: string;
         </div>
         {!canRun && <p className="mb-2 text-[11px] text-muted-foreground">Sourcing runs on confirmed or held orders.</p>}
         {ds.length === 0 ? <p className="text-xs text-muted-foreground">No sourcing decisions yet.</p> : (
-          <table className="w-full text-xs">
-            <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1 text-left">Line</th><th className="text-left">Rank</th><th className="text-left">Location</th><th className="text-right">Qty</th><th className="text-left pl-3">Result</th></tr></thead>
-            <tbody>{ds.map((d) => (
+          <RecordRegister rows={ds} options={{name:"sourcing decisions"}}>{visible => (<table className="w-full text-xs">
+            <thead className="text-[10px] uppercase text-muted-foreground"><tr><th className="py-1 text-left">Line</th><th className="text-left">Rank</th><th className="text-left">Location</th><th className="text-right">Qty</th><th className="text-left pl-3">Result</th><th scope="col" className="px-2 text-left font-medium">Created</th></tr></thead>
+            <tbody>{visible.map((d) => (
               <tr key={d.id} className="border-t border-border/40">
                 <td className="py-1 font-mono">{sku(d.order_line_id)}</td><td>{d.rank}</td><td className="font-mono">{loc(d.location_id)}</td>
                 <td className="text-right font-mono">{d.qty}</td>
                 <td className={`pl-3 ${d.status === "selected" ? "text-success" : d.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
                   {d.status}{d.failure_reason ? ` · ${d.failure_reason}` : ""}
                 </td>
-              </tr>))}</tbody>
-          </table>
+              <td className="px-2"><CreatedTime row={d}/></td></tr>))}</tbody>
+          </table>)}</RecordRegister>
         )}
       </Panel>
       <Panel>

@@ -1,3 +1,4 @@
+import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, Trash2, Plus, RotateCw } from "lucide-react";
@@ -151,7 +152,7 @@ function ReturnDetail() {
         {lines.length === 0 ? (
           <p className="text-xs text-muted-foreground">No lines yet.</p>
         ) : (
-          <table className="w-full text-sm">
+          <RecordRegister rows={lines} options={{name:"return lines",text:l=>[l.reason,products.find(p=>p.id===l.product_id)?.sku,products.find(p=>p.id===l.product_id)?.name].join(" ")}}>{visible => (<table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                 <th className="pb-2 font-medium">Product</th>
@@ -160,10 +161,10 @@ function ReturnDetail() {
                 <th className="pb-2 font-medium">Reason</th>
                 <th className="pb-2 font-medium text-right">Total</th>
                 <th />
-              </tr>
+              <th scope="col" className="px-2 text-left font-medium">Created</th></tr>
             </thead>
             <tbody>
-              {lines.map((l) => {
+              {visible.map((l) => {
                 const p = products.find((x) => x.id === l.product_id);
                 return (
                   <tr key={l.id} className="border-b border-border/30">
@@ -175,11 +176,11 @@ function ReturnDetail() {
                     <td className="py-2 text-right">
                       <button onClick={() => deleteLine.mutate(l.id)} className="rounded p-1 text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
                     </td>
-                  </tr>
+                  <td className="px-2"><CreatedTime row={l}/></td></tr>
                 );
               })}
             </tbody>
-          </table>
+          </table>)}</RecordRegister>
         )}
       </Panel>
 
@@ -188,10 +189,10 @@ function ReturnDetail() {
         {refunds.length === 0 ? (
           <p className="text-xs text-muted-foreground">No refunds yet.</p>
         ) : (
-          <table className="w-full text-sm">
+          <RecordRegister rows={refunds} options={{name:"refunds"}}>{visible => (<table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-                <th className="pb-2 font-medium">Date</th>
+                <th className="pb-2 font-medium">Created</th>
                 <th className="pb-2 font-medium">Amount</th>
                 <th className="pb-2 font-medium">Method</th>
                 <th className="pb-2 font-medium">Reference</th>
@@ -199,9 +200,9 @@ function ReturnDetail() {
               </tr>
             </thead>
             <tbody>
-              {refunds.map((r) => (
+              {visible.map((r) => (
                 <tr key={r.id} className="border-b border-border/30">
-                  <td className="py-2 font-mono text-xs text-muted-foreground">{r.created_at.slice(0, 10)}</td>
+                  <td className="py-2 font-mono text-xs text-muted-foreground"><CreatedTime row={r}/></td>
                   <td className="py-2 font-mono text-xs">${Number(r.amount).toFixed(2)} {r.currency}</td>
                   <td className="py-2 text-xs">{r.method ?? "—"}</td>
                   <td className="py-2 font-mono text-xs">{r.reference ?? "—"}</td>
@@ -209,7 +210,7 @@ function ReturnDetail() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table>)}</RecordRegister>
         )}
       </Panel>
 

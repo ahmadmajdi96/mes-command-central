@@ -1,6 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useOperationAccess } from "@/lib/permissions";
+import { CreatedTime, useRecordFilters } from "@/components/record-filters";
+import { createFileRoute, Link, Outlet, useMatch } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Search, Send, Inbox, RefreshCw, ArrowUpRight } from "lucide-react";
+import { Send, Inbox, RefreshCw, ArrowUpRight } from "lucide-react";
 import { PageHeader, DataTable } from "@/components/page-shell";
 import { CSVExportButton } from "@/components/csv-export-button";
 import { AnalyticsCards } from "@/components/analytics-cards";
@@ -10,10 +12,10 @@ import {
   useProductRequests,
   useApproveRequest,
   useRejectRequest,
+  useStartRequestReview,
   deliverRequestToQc,
   type ProductRequest,
   type RequestDirection,
-  type RequestStatus,
 } from "@/lib/product-requests-db";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -29,18 +31,22 @@ export const Route = createFileRoute("/requests")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
-  component: RequestsPage,
+  component: RequestsLayout,
 });
 
-const STATUSES: (RequestStatus | "all")[] = ["all", "pending", "in_review", "approved", "rejected", "completed", "cancelled", "failed"];
 
+function RequestsLayout() {
+  const detail = useMatch({ from: "/requests/$id", shouldThrow: false });
+  return detail ? <Outlet/> : <RequestsPage/>;
+}
 function RequestsPage() {
-  const [q, setQ] = useState("");
   const [dir, setDir] = useState<RequestDirection | "all">("all");
-  const [status, setStatus] = useState<RequestStatus | "all">("all");
   const { data: rows = [], isLoading, refetch } = useProductRequests();
   const approve = useApproveRequest();
   const reject = useRejectRequest();
+  const start = useStartRequestReview();
+  const access = useOperationAccess("requests");
+  const saving = start.isPending || approve.isPending || reject.isPending;
 
   const qc = useQueryClient();
 
@@ -54,20 +60,8 @@ function RequestsPage() {
     return () => { supabase.removeChannel(ch); };
   }, [qc]);
 
-  const filtered = useMemo(() => rows.filter((r) => {
-    if (dir !== "all" && r.direction !== dir) return false;
-    if (status !== "all" && r.status !== status) return false;
-    if (q) {
-      const s = q.toLowerCase();
-      return (
-        r.number.toLowerCase().includes(s) ||
-        r.title.toLowerCase().includes(s) ||
-        (r.description ?? "").toLowerCase().includes(s) ||
-        r.target_system.toLowerCase().includes(s)
-      );
-    }
-    return true;
-  }), [rows, q, dir, status]);
+  const register = useRecordFilters(rows.filter(r => dir === "all" || r.direction === dir), { name:"requests",  });
+  const filtered = register.rows;
 
   const counts = useMemo(() => ({
     outbound: rows.filter((r) => r.direction === "outbound").length,
@@ -90,6 +84,32 @@ function RequestsPage() {
     else toast.error(`Failed: ${"error" in res ? res.error : "unknown"}`);
     refetch();
   };
+
+  const actions = (r: ProductRequest) => (
+            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+              {r.product_id && (
+                <Link to="/products/$productId" params={{ productId: r.product_id }}
+                  className="rounded-md border border-border/60 px-2 py-1.5 text-xs hover:text-primary hover:border-primary/40 inline-flex items-center gap-1">
+                  <ArrowUpRight className="h-3 w-3" /> Product
+                </Link>
+              )}
+              {r.direction === "outbound" && !r.validation_task && r.delivery_status !== "delivered" && (
+                <button onClick={() => retry(r)}
+                  className="rounded-md border border-border/60 px-2 py-1.5 text-xs hover:text-primary hover:border-primary/40 inline-flex items-center gap-1">
+                  <RefreshCw className="h-3 w-3" /> Retry
+                </button>
+              )}
+              {access.update && r.direction === "inbound" && !r.validation_task && ["pending","in_review"].includes(r.status) && (
+                <>
+                  {r.status === "pending" && <button disabled={saving} className="rounded-md border border-border px-2 py-1.5 text-xs" onClick={() => start.mutate(r.id)}>Start review</button>}
+                  <button disabled={saving} onClick={() => approve.mutate({ id: r.id })}
+                    className="rounded-md border border-success/40 bg-success/10 px-2 py-1.5 text-xs text-success">Approve</button>
+                  <button disabled={saving} onClick={() => reject.mutate({ id: r.id })}
+                    className="rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1.5 text-xs text-destructive">Decline</button>
+                </>
+              )}
+            </div>
+  );
 
   return (
     <div className="space-y-5">
@@ -129,41 +149,40 @@ function RequestsPage() {
       <AnalyticsCards cards={analytics} />
 
 
-      <div className="glass-panel flex flex-wrap items-center gap-3 rounded-2xl p-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search number, title, target…"
-            className="h-9 w-full rounded-lg border border-border/60 bg-card/60 pl-8 pr-3 text-sm focus:border-primary/50 focus:outline-none" />
-        </div>
-        <div className="flex items-center gap-1 flex-wrap">
-          {STATUSES.map((s) => (
-            <button key={s} onClick={() => setStatus(s)}
-              className={`rounded-lg px-2.5 py-1 text-[11px] capitalize ${status === s ? "bg-primary/15 text-primary border border-primary/30" : "border border-transparent text-muted-foreground hover:text-foreground"}`}>
-              {s.replace("_", " ")}
-            </button>
-          ))}
-        </div>
-      </div>
+      {register.toolbar}
 
-      <DataTable<ProductRequest>
+      <DataTable<ProductRequest> externalFilters filterKey={dir + register.filterKey}
         rows={filtered}
-        defaultSort={{ key: "created_at", dir: "desc" }}
-        empty={isLoading ? "Loading…" : "No requests yet"}
+        defaultSort={{ key: "created", dir: "desc" }}
+        empty={isLoading ? "Loading…" : rows.length ? "No matching requests" : "No requests yet"}
+        mobileRow={r => <article className="space-y-2.5 px-4 py-3">
+          <div className="flex items-start justify-between gap-2">
+            <Link to="/requests/$id" params={{ id:r.id }} className="min-w-0 hover:underline">
+              <span className="block font-mono text-xs text-primary">{r.number}</span>
+              <span className="mt-0.5 block break-words text-sm font-semibold">{r.title}</span>
+            </Link>
+            <StatusPill status={r.status} />
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="capitalize">{r.direction} · {r.source_system ? r.source_system + " → " : ""}{r.target_system}</span>
+            {r.validation_task && <span className="capitalize">{r.validation_task.replace("_"," ")}</span>}
+            <CreatedTime row={r} />
+          </div>
+          {actions(r)}
+        </article>}
         columns={[
-          { key: "number", label: "Number", sortAccessor: (r) => r.number, render: (r) => (
-            <span className="font-mono text-xs text-primary">{r.number}</span>
+          { key: "number", label: "Request", sortAccessor: (r) => r.number, render: (r) => (
+            <Link to="/requests/$id" params={{id:r.id}} className="group block min-w-40 max-w-sm">
+              <span className="block font-mono text-xs text-primary">{r.number}</span>
+              <span className="mt-0.5 block text-sm font-medium leading-snug group-hover:underline">{r.title}</span>
+              {r.description && <span className="mt-1 block text-xs text-muted-foreground">{r.description}</span>}
+            </Link>
           )},
           { key: "direction", label: "Direction", sortAccessor: (r) => r.direction, render: (r) => (
             <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
               {r.direction === "outbound" ? <Send className="h-3 w-3" /> : <Inbox className="h-3 w-3" />}
               {r.direction}
             </span>
-          )},
-          { key: "title", label: "Title", render: (r) => (
-            <div className="max-w-[320px]">
-              <div className="truncate text-sm">{r.title}</div>
-              {r.description && <div className="truncate text-[11px] text-muted-foreground">{r.description}</div>}
-            </div>
           )},
           { key: "target", label: "Target / Source", render: (r) => (
             <div className="flex flex-col text-xs">
@@ -172,32 +191,12 @@ function RequestsPage() {
             </div>
           )},
           { key: "status", label: "Status", sortAccessor: (r) => r.status, render: (r) => <StatusPill status={r.status} /> },
+          { key: "task", label: "Validation task", render: r => r.validation_task?.replace("_"," ") ?? "—" },
           { key: "created", label: "Created", align: "right", sortAccessor: (r) => r.created_at, render: (r) => (
             <span className="font-mono text-[11px] text-muted-foreground">{new Date(r.created_at).toLocaleString()}</span>
           )},
           { key: "actions", label: "", align: "right", render: (r) => (
-            <div className="flex items-center justify-end gap-1">
-              {r.product_id && (
-                <Link to="/products/$productId" params={{ productId: r.product_id }}
-                  className="rounded-md border border-border/60 px-2 py-1 text-[10px] hover:text-primary hover:border-primary/40 inline-flex items-center gap-1">
-                  <ArrowUpRight className="h-3 w-3" /> Product
-                </Link>
-              )}
-              {r.direction === "outbound" && r.delivery_status !== "delivered" && (
-                <button onClick={() => retry(r)}
-                  className="rounded-md border border-border/60 px-2 py-1 text-[10px] hover:text-primary hover:border-primary/40 inline-flex items-center gap-1">
-                  <RefreshCw className="h-3 w-3" /> Retry
-                </button>
-              )}
-              {r.direction === "inbound" && r.status === "pending" && (
-                <>
-                  <button onClick={() => approve.mutate({ id: r.id })}
-                    className="rounded-md border border-success/40 bg-success/10 px-2 py-1 text-[10px] text-success">Approve</button>
-                  <button onClick={() => reject.mutate({ id: r.id })}
-                    className="rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-[10px] text-destructive">Reject</button>
-                </>
-              )}
-            </div>
+            actions(r)
           )},
         ]}
       />

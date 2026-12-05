@@ -1,6 +1,8 @@
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
-import { ArrowLeft, Pencil, Trash2, Plus, FileText, Upload, X, Download } from "lucide-react";
+import { ArrowUpRight, CircleCheck, CircleX, Clock3, ShieldCheck, ArrowLeft, Pencil, Trash2, Plus, FileText, Upload, X, Download } from "lucide-react";
 import { PageHeader, Panel, Field } from "@/components/page-shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -37,6 +39,14 @@ function ProductDetail() {
 
   const p = products.find((x) => x.id === productId || x.sku === productId);
 
+  const reviews = useQuery({
+    queryKey: ["product-validation", p?.id], enabled: !!p?.validation_required, refetchInterval: 30000,
+    queryFn: async () => {
+      const { data,error } = await supabase.from("product_requests").select("id,target_system,status,validation_task").eq("product_id",p!.id).not("validation_task","is",null).order("target_system");
+      if (error) throw error;
+      return data;
+    },
+  });
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (!p) return (
     <div className="glass-panel rounded-2xl p-8 text-center">
@@ -45,6 +55,10 @@ function ProductDetail() {
     </div>
   );
 
+  const approvals = reviews.data?.filter(r => r.status === "approved" && r.validation_task === "done").length ?? 0;
+  const eligible = reviews.data?.length === 3 && approvals === 3;
+  const declined = reviews.data?.some(r => r.status === "rejected");
+  const EligibilityIcon = eligible ? CircleCheck : declined ? CircleX : Clock3;
   const anyP = p as Product & {
     specifications?: string[];
     acceptance_criteria?: string[];
@@ -137,6 +151,37 @@ function ProductDetail() {
           </div>
         }
       />
+
+      {p.validation_required && <section aria-label="Product validation" className="overflow-hidden rounded-xl border border-border bg-card">
+        <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+          <div className="flex items-center gap-3">
+            <ShieldCheck aria-hidden className="size-5 shrink-0 text-primary" />
+            <div><h2 className="text-base font-semibold tracking-tight">Sales order eligibility</h2>
+              {!reviews.isPending && !reviews.isError && <p className="mt-0.5 text-xs text-muted-foreground">{approvals} of 3 reviews approved</p>}
+            </div>
+          </div>
+          <p role="status" className="inline-flex items-center gap-1.5 text-sm font-medium">
+            {reviews.isError ? "Unable to read review status." : reviews.isPending ? "Loading reviews…" : <>
+              <EligibilityIcon aria-hidden className={"size-4 " + (eligible ? "text-emerald-700 dark:text-emerald-300" : declined ? "text-destructive" : "text-muted-foreground")} />
+              {eligible ? "Approved for sales orders" : "Sales order issuance blocked"}
+            </>}
+          </p>
+        </header>
+        {!reviews.isPending && !reviews.isError && <ul className="grid border-t border-border bg-muted/20 sm:grid-cols-3">
+          {([["PLMS","Product lifecycle"],["RMS","Recipe management"],["QMS","Quality management"]] as const).map(([system,label]) => {
+            const review = reviews.data?.find(r => r.target_system === system);
+            const state = review?.validation_task === "done" ? review.status === "approved" ? "Approved" : review.status === "rejected" ? "Declined" : review.status : review?.validation_task === "queued" ? "Queued" : review ? "In progress" : "Awaiting request";
+            const content = <><span className="min-w-0"><span className="block text-xs text-muted-foreground">{label}</span><strong className="text-sm">{system}</strong></span>
+              <span className="ml-auto flex items-center gap-1.5 text-xs font-medium">
+                <span aria-hidden className={"size-2 rounded-full " + (state === "Approved" ? "bg-emerald-600" : state === "Declined" ? "bg-destructive" : "bg-muted-foreground")} />{state}
+              </span>{review && <ArrowUpRight aria-hidden className="size-3.5 text-muted-foreground" />}</>;
+            return <li key={system} className="border-border max-sm:[&:not(:first-child)]:border-t sm:[&:not(:first-child)]:border-l">
+              {review ? <Link to="/requests/$id" params={{ id:review.id }} className="flex items-center gap-2 px-4 py-3 hover:bg-muted focus-visible:outline-offset-[-3px]">{content}</Link> :
+                <div className="flex items-center gap-2 px-4 py-3">{content}</div>}
+            </li>;
+          })}
+        </ul>}
+      </section>}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel className="lg:col-span-2">

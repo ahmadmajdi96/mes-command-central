@@ -1,3 +1,4 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -107,12 +108,13 @@ function IntegrationsPage() {
     { label: "Waiting", value: msgs.filter(test.Waiting).length, accent: "warning" as const },
   ], [msgs]);
 
+  const register = useRecordFilters(filtered, {name:"messages"});
   return (
     <div className="space-y-5">
       <PageHeader title="Integration Monitor" subtitle={isLoading ? "Loading…" : "ERP, warehouse, fulfillment partners and sales channels"}
         actions={<>
           <button onClick={() => run.mutate()} disabled={run.isPending} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs text-primary disabled:opacity-50"><Play className="h-3.5 w-3.5" /> Send waiting now</button>
-          <CSVExportButton filename={`integration-messages-${q}`} rows={filtered} columns={[
+          <CSVExportButton filename={`integration-messages-${q}`} rows={register.rows} columns={[
             { key: "created_at", label: "Time" }, { key: "system", label: "System" }, { key: "direction", label: "Direction" }, { key: "message_type", label: "Type" },
             { key: "message_id", label: "Message ID" }, { key: "status", label: "Status" }, { key: "attempts", label: "Attempts" }, { key: "error", label: "Error" },
           ]} />
@@ -152,7 +154,7 @@ function IntegrationsPage() {
           <option value="">All systems</option>{Object.entries(SYS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
-      <DataTable<Msg> rows={filtered} defaultSort={{ key: "t", dir: "desc" }} empty="No messages yet" columns={[
+      <DataTable<Msg> rows={register.rows} toolbar={register.toolbar} externalFilters filterKey={register.filterKey} defaultSort={{ key: "t", dir: "desc" }} empty="No messages yet" columns={[
         { key: "t", label: "Time", sortAccessor: (m) => m.created_at, render: (m) => <span className="font-mono text-xs">{new Date(m.created_at).toLocaleString()}</span> },
         { key: "s", label: "System", render: (m) => <span className="text-xs">{SYS_LABEL[m.system] ?? m.system}</span> },
         { key: "d", label: "Direction", render: (m) => <span className={`text-xs ${m.direction === "inbound" ? "text-info" : "text-accent"}`}>{m.direction === "inbound" ? "← in" : "→ out"}</span> },

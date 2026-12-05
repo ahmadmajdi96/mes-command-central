@@ -1,3 +1,4 @@
+import { useOperationAccess } from "@/lib/permissions";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +10,7 @@ import { toast } from "sonner";
 import {
   useApproveRequest,
   useRejectRequest,
+  useStartRequestReview,
   deliverRequestToQc,
   type ProductRequest,
 } from "@/lib/product-requests-db";
@@ -57,6 +59,9 @@ function RequestDetailPage() {
   const events = useRequestEvents(id);
   const approve = useApproveRequest();
   const reject = useRejectRequest();
+  const start = useStartRequestReview();
+  const access = useOperationAccess("requests");
+  const saving = start.isPending || approve.isPending || reject.isPending;
 
   useEffect(() => {
     const ch = supabase
@@ -104,18 +109,19 @@ function RequestDetailPage() {
         subtitle={`${r.number} · ${r.direction}`}
         actions={
           <div className="flex items-center gap-2">
-            {r.direction === "outbound" && r.delivery_status !== "delivered" && (
+            {r.direction === "outbound" && !r.validation_task && r.delivery_status !== "delivered" && (
               <button onClick={retry}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-xs hover:text-primary hover:border-primary/40">
                 <RefreshCw className="h-3.5 w-3.5" /> Retry delivery
               </button>
             )}
-            {r.direction === "inbound" && r.status === "pending" && (
+            {access.update && r.direction === "inbound" && !r.validation_task && ["pending","in_review"].includes(r.status) && (
               <>
-                <button onClick={() => approve.mutate({ id: r.id })}
+                {r.status === "pending" && <button disabled={saving} className="rounded-md border border-border px-2 py-1.5 text-xs" onClick={() => start.mutate(r.id)}>Start review</button>}
+                  <button disabled={saving} onClick={() => approve.mutate({ id: r.id })}
                   className="rounded-lg border border-success/40 bg-success/10 px-3 py-1.5 text-xs text-success">Approve</button>
-                <button onClick={() => reject.mutate({ id: r.id })}
-                  className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">Reject</button>
+                <button disabled={saving} onClick={() => reject.mutate({ id: r.id })}
+                  className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">Decline</button>
 
               </>
             )}
@@ -131,6 +137,7 @@ function RequestDetailPage() {
 
       <div className="grid gap-4 md:grid-cols-3">
         <Field label="Status"><StatusPill status={r.status} /></Field>
+        {r.validation_task && <Field label="Validation task">{r.validation_task.replace("_"," ")}</Field>}
         <Field label="Kind"><span className="text-sm capitalize">{r.kind.replace(/_/g, " ")}</span></Field>
         <Field label="Delivery">
           <span className={`text-sm ${

@@ -1,14 +1,15 @@
+import { useRecordFilters } from "@/components/record-filters";
 import { useInventoryLevels } from "@/lib/inventory-db";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Search, Plus, Package } from "lucide-react";
+import { Plus, Package } from "lucide-react";
 import { PageHeader, DataTable } from "@/components/page-shell";
 import { CSVExportButton } from "@/components/csv-export-button";
 import { AnalyticsCards } from "@/components/analytics-cards";
 import { NewProductDialog } from "@/components/new-product-dialog";
 import { toast } from "sonner";
-import { useProducts, useCreateProduct, useInventoryTxns, useRealtimeInvalidate, productsKey, productTypeOptions, type Product } from "@/lib/oms-db";
-import { useCreateProductRequest } from "@/lib/product-requests-db";
+import { useProducts, useCreateProduct, useRealtimeInvalidate, productsKey, type Product } from "@/lib/oms-db";
+
 import { uploadProductFiles } from "@/lib/product-attachments";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -25,26 +26,18 @@ export const Route = createFileRoute("/products/")({
 });
 
 function ProductsList() {
-  const [q, setQ] = useState("");
-  const [type, setType] = useState("all");
   const [openNew, setOpenNew] = useState(false);
   useRealtimeInvalidate("products", [productsKey]);
 
   const { data: products = [], isLoading } = useProducts();
   const { data: txns = [] } = useInventoryLevels();
   const createProduct = useCreateProduct();
-  const createRequest = useCreateProductRequest();
+
 
   const onHandOf = (id: string) => txns.filter((t) => t.product_id === id).reduce((s, t) => s + Number(t.on_hand), 0);
 
-  const filtered = useMemo(() => products.filter((p) => {
-    if (type !== "all" && p.type !== type) return false;
-    if (q) {
-      const s = q.toLowerCase();
-      return p.sku.toLowerCase().includes(s) || p.name.toLowerCase().includes(s);
-    }
-    return true;
-  }), [q, type, products]);
+  const register = useRecordFilters(products, { name:"products", facetLabel:"Type", facet:p => p.type });
+  const filtered = register.rows;
 
   const analytics = useMemo(() => {
     const finished = products.filter((p) => p.type === "finished").length;
@@ -76,7 +69,8 @@ function ProductsList() {
                 { key: "sku", label: "SKU" },
                 { key: "name", label: "Name" },
                 { key: "type", label: "Type" },
-                { key: "uom", label: "UOM" },
+                { key:"validation", label:"Sales validation", get:p => p.validation_required ? "Three reviews required" : "Exempt" },
+          { key: "uom", label: "UOM" },
                 { key: "standard_cost", label: "Std Cost" },
                 { key: "lead_time", label: "Lead Time" },
               ]}
@@ -91,23 +85,9 @@ function ProductsList() {
 
       <AnalyticsCards cards={analytics} />
 
-      <div className="glass-panel flex flex-wrap items-center gap-3 rounded-2xl p-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search SKU or name…"
-            className="h-9 w-full rounded-lg border border-border/60 bg-card/60 pl-8 pr-3 text-sm focus:border-primary/50 focus:outline-none" />
-        </div>
-        <div className="flex items-center gap-1">
-          {["all", ...productTypeOptions].map((t) => (
-            <button key={t} onClick={() => setType(t)}
-              className={`rounded-lg px-2.5 py-1 text-[11px] capitalize ${type === t ? "bg-primary/15 text-primary border border-primary/30" : "border border-transparent text-muted-foreground hover:text-foreground"}`}>
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
+      {register.toolbar}
 
-      <DataTable<Product>
+      <DataTable<Product> externalFilters filterKey={register.filterKey}
         rows={filtered}
         defaultSort={{ key: "sku", dir: "asc" }}
         empty={isLoading ? "Loading…" : "No products yet"}
@@ -120,6 +100,7 @@ function ProductsList() {
           )},
           { key: "name", label: "Name", sortAccessor: (p) => p.name, render: (p) => <span className="text-sm">{p.name}</span> },
           { key: "type", label: "Type", sortAccessor: (p) => p.type, render: (p) => <span className="rounded-full border border-border/60 bg-card/60 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">{p.type}</span> },
+          { key:"validation", label:"Sales validation", render:p => p.validation_required ? "Three reviews required" : "Exempt" },
           { key: "uom", label: "UOM", render: (p) => <span className="font-mono text-xs">{p.uom}</span> },
           { key: "cost", label: "Std Cost", align: "right", sortAccessor: (p) => Number(p.standard_cost), render: (p) => <span className="font-mono text-sm">${Number(p.standard_cost).toLocaleString()}</span> },
         ]}
@@ -130,6 +111,7 @@ function ProductsList() {
         onOpenChange={setOpenNew}
         onSubmit={async (v) => {
           const product = await createProduct.mutateAsync({
+            validation_required: v.validation === "required",
             sku: v.sku, name: v.name, description: v.description || null,
             uom: v.uom || "EA", type: v.type || "finished",
             standard_cost: v.standard_cost || 0, lead_time: v.lead_time || 0,
@@ -138,8 +120,8 @@ function ProductsList() {
             sale_price: v.sale_price || 0,
             specifications: v.specifications,
             acceptance_criteria: v.acceptance_criteria,
-          } as never);
-          toast.success("Product created");
+          });
+          toast.success(v.validation === "required" ? "Product created. PLMS, RMS and QMS reviews queued." : "Product created and available for orders");
 
           let attachments: Array<{ path: string; name: string; size: number; type: string; uploaded_at: string }> = [];
           if (v.files.length > 0) {
@@ -152,37 +134,6 @@ function ProductsList() {
             }
           }
 
-          const payload = {
-            product: {
-              sku: product.sku,
-              name: product.name,
-              description: product.description,
-            },
-            specifications: v.specifications,
-            acceptance_criteria: v.acceptance_criteria,
-            attachments,
-            meta: {
-              uom: product.uom,
-              type: product.type,
-              standard_cost: product.standard_cost,
-              sale_price: v.sale_price,
-              lead_time: product.lead_time,
-            },
-          };
-
-          for (const target of ["EMS", "RMS"] as const) {
-            const req = await createRequest.mutateAsync({
-              kind: "new_product",
-              direction: "outbound",
-              target_system: target,
-              source_system: "CORTA OMS",
-              title: `New product: ${product.name} (${product.sku})`,
-              description: v.description || null,
-              product_id: product.id,
-              payload: payload as never,
-            });
-            toast.success(`Request ${req.number} registered for ${target}`);
-          }
         }}
       />
     </div>
