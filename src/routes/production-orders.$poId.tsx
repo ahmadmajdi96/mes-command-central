@@ -1,3 +1,4 @@
+import { ApsOrderProgress } from "@/components/aps-order-progress";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { ArrowLeft, Play, CheckCircle2, Plus, Trash2, Layers } from "lucide-react";
@@ -145,6 +146,7 @@ function PODetail() {
       />
 
 
+      <ApsOrderProgress orderId={poId} kind="production_order" />
       <Panel>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold">Batches ({batches.length})</h3>

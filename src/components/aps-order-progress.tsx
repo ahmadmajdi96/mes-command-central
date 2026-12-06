@@ -12,13 +12,13 @@ interface PlanningEvent {
   scheduled_end?: string;
 }
 
-export function ApsOrderProgress({orderId}: {orderId:string}) {
+export function ApsOrderProgress({orderId, kind="sales_order"}: {orderId:string; kind?:"sales_order"|"production_order"}) {
   const query = useQuery({
-    queryKey:["aps-order-progress",orderId], refetchInterval:15000,
+    queryKey:["aps-order-progress",kind,orderId], refetchInterval:15000,
     queryFn: async () => {
       const {data,error} = await supabase.from("integration_messages").select("direction,status,error,payload")
-        .eq("entity_table","sales_orders").eq("entity_id",orderId).eq("system","APS")
-        .in("message_type",["aps.sales_order","aps.planning_status"]).order("created_at",{ascending:false});
+        .eq("entity_table",kind+"s").eq("entity_id",orderId).eq("system","APS")
+        .in("message_type",["aps."+kind,"aps.planning_status"]).order("created_at",{ascending:false});
       if (error) throw error;
       const outbound = data.find(r=>r.direction==="outbound");
       const events = data.filter(r=>r.direction==="inbound").map(r=>r.payload as unknown as PlanningEvent)

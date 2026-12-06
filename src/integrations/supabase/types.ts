@@ -3296,6 +3296,7 @@ export type Database = {
       }
     }
     Functions: {
+      oms_aps_production_eligibility: { Args: { _order: string }; Returns: Json };
       oms_aps_order_eligibility: { Args: { _order: string }; Returns: Json }
       oms_record_aps_order_status: { Args: { _event: Json }; Returns: boolean }
       oms_reorder_return: { Args: { _return_id:string }; Returns: Database["public"]["Tables"]["sales_orders"]["Row"] }
