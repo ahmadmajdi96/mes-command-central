@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { ArrowUpRight, CircleCheck, CircleX, Clock3, ShieldCheck, ArrowLeft, Pencil, Trash2, Plus, FileText, Upload, X, Download } from "lucide-react";
+import { ProductImage } from "@/components/product-image";
 import { PageHeader, Panel, Field } from "@/components/page-shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -69,6 +70,8 @@ function ProductDetail() {
   const crits: string[] = Array.isArray(anyP.acceptance_criteria) ? anyP.acceptance_criteria : [];
   const files: ProductAttachment[] = Array.isArray(anyP.attachments) ? anyP.attachments : [];
 
+  const productImage = files.find(file => file.purpose === "product_image");
+
   const saveList = async (patch: Partial<Product>) => {
     await updateProduct.mutateAsync({ id: p.id, patch });
   };
@@ -116,17 +119,17 @@ function ProductDetail() {
   };
   const rmFile = async (path: string) => {
     try {
-      await deleteProductFile(path);
+      if (!p.validation_required || !path.startsWith(p.id + "/intake/")) await deleteProductFile(path);
       await saveList({ attachments: files.filter((f) => f.path !== path) } as never);
       toast.success("File removed");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Delete failed");
     }
   };
-  const openFile = async (path: string) => {
+  const openFile = async (file: ProductAttachment) => {
     try {
-      const url = await signedUrlFor(path);
-      window.open(url, "_blank");
+      const url = await signedUrlFor(file.path, 3600, file.name);
+      window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not open file");
     }
@@ -152,6 +155,7 @@ function ProductDetail() {
         }
       />
 
+      {productImage && <ProductImage file={productImage} name={p.name} />}
       {p.validation_required && <section aria-label="Product validation" className="overflow-hidden rounded-xl border border-border bg-card">
         <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
           <div className="flex items-center gap-3">
@@ -246,8 +250,8 @@ function ProductDetail() {
                   <span className="shrink-0 text-[11px] text-muted-foreground">({Math.round(f.size / 1024)} KB)</span>
                 </span>
                 <div className="flex shrink-0 items-center gap-2">
-                  <button onClick={() => openFile(f.path)} className="text-muted-foreground hover:text-primary"><Download className="h-3.5 w-3.5" /></button>
-                  <button onClick={() => rmFile(f.path)} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>
+                  <button aria-label={`Download ${f.name}`} onClick={() => openFile(f)} className="text-muted-foreground hover:text-primary"><Download className="h-3.5 w-3.5" /></button>
+                  {f.purpose !== "product_image" && <button aria-label={`Remove ${f.name}`} onClick={() => rmFile(f.path)} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>}
                 </div>
               </li>
             ))}

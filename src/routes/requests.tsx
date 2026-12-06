@@ -1,3 +1,4 @@
+import { OmsRequestDossier, type DossierAction } from "@/components/oms-request-dossier";
 import { useOperationAccess } from "@/lib/permissions";
 import { CreatedTime, useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link, Outlet, useMatch } from "@tanstack/react-router";
@@ -10,8 +11,6 @@ import { StatusPill } from "@/components/status-pill";
 import { toast } from "sonner";
 import {
   useProductRequests,
-  useApproveRequest,
-  useRejectRequest,
   useStartRequestReview,
   deliverRequestToQc,
   type ProductRequest,
@@ -42,11 +41,11 @@ function RequestsLayout() {
 function RequestsPage() {
   const [dir, setDir] = useState<RequestDirection | "all">("all");
   const { data: rows = [], isLoading, refetch } = useProductRequests();
-  const approve = useApproveRequest();
-  const reject = useRejectRequest();
+  const [dossier, setDossier] = useState<{request:ProductRequest;action:DossierAction} | null>(null);
+
   const start = useStartRequestReview();
   const access = useOperationAccess("requests");
-  const saving = start.isPending || approve.isPending || reject.isPending;
+  const saving = start.isPending;
 
   const qc = useQueryClient();
 
@@ -69,9 +68,7 @@ function RequestsPage() {
   }), [rows]);
 
   const analytics = useMemo(() => [
-    { label: "Total requests", value: rows.length, accent: "primary" as const },
-    { label: "Outbound", value: counts.outbound, accent: "info" as const },
-    { label: "Inbound", value: counts.inbound, accent: "accent" as const },
+    { label: "In review", value: rows.filter(r => r.status === "in_review").length, accent: "info" as const },
     { label: "Pending", value: rows.filter((r) => r.status === "pending").length, accent: "warning" as const },
     { label: "Delivered", value: rows.filter((r) => r.delivery_status === "delivered").length, accent: "success" as const },
     { label: "Failed", value: rows.filter((r) => r.delivery_status === "failed" || r.status === "failed").length, accent: "destructive" as const },
@@ -87,6 +84,7 @@ function RequestsPage() {
 
   const actions = (r: ProductRequest) => (
             <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <button onClick={() => setDossier({request:r,action:"view"})} className="min-h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted">View dossier</button>
               {r.product_id && (
                 <Link to="/products/$productId" params={{ productId: r.product_id }}
                   className="rounded-md border border-border/60 px-2 py-1.5 text-xs hover:text-primary hover:border-primary/40 inline-flex items-center gap-1">
@@ -102,9 +100,9 @@ function RequestsPage() {
               {access.update && r.direction === "inbound" && !r.validation_task && ["pending","in_review"].includes(r.status) && (
                 <>
                   {r.status === "pending" && <button disabled={saving} className="rounded-md border border-border px-2 py-1.5 text-xs" onClick={() => start.mutate(r.id)}>Start review</button>}
-                  <button disabled={saving} onClick={() => approve.mutate({ id: r.id })}
+                  <button disabled={saving} onClick={() => setDossier({request:r,action:"approved"})}
                     className="rounded-md border border-success/40 bg-success/10 px-2 py-1.5 text-xs text-success">Approve</button>
-                  <button disabled={saving} onClick={() => reject.mutate({ id: r.id })}
+                  <button disabled={saving} onClick={() => setDossier({request:r,action:"declined"})}
                     className="rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1.5 text-xs text-destructive">Decline</button>
                 </>
               )}
@@ -113,6 +111,7 @@ function RequestsPage() {
 
   return (
     <div className="space-y-5">
+      {dossier && <OmsRequestDossier request={dossier.request} action={dossier.action} close={()=>setDossier(null)}/>}
       <PageHeader
         title="Requests"
         subtitle={isLoading ? "Loading…" : `${filtered.length} of ${rows.length} · ${counts.outbound} outbound · ${counts.inbound} inbound`}
@@ -134,20 +133,18 @@ function RequestsPage() {
         }
       />
 
-      <div className="flex items-center gap-2">
+      <AnalyticsCards cards={analytics} />
+      <div className="flex flex-wrap items-center gap-1 border-b border-border pb-2" aria-label="Request direction">
         {(["all", "outbound", "inbound"] as const).map((d) => (
-          <button key={d} onClick={() => setDir(d)}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium capitalize ${
+          <button key={d} onClick={() => setDir(d)} aria-pressed={dir === d}
+            className={`flex min-h-9 items-center gap-2 rounded-md px-3 text-sm font-medium capitalize ${
               dir === d ? "bg-primary/15 text-primary border border-primary/30" : "border border-border/60 text-muted-foreground hover:text-foreground"
             }`}>
             {d === "outbound" ? <Send className="h-3.5 w-3.5" /> : d === "inbound" ? <Inbox className="h-3.5 w-3.5" /> : null}
-            {d}
+            {d} <span className="font-mono text-xs tabular-nums">{d === "all" ? rows.length : counts[d]}</span>
           </button>
         ))}
       </div>
-
-      <AnalyticsCards cards={analytics} />
-
 
       {register.toolbar}
 
@@ -191,7 +188,7 @@ function RequestsPage() {
             </div>
           )},
           { key: "status", label: "Status", sortAccessor: (r) => r.status, render: (r) => <StatusPill status={r.status} /> },
-          { key: "task", label: "Validation task", render: r => r.validation_task?.replace("_"," ") ?? "—" },
+          { key: "task", label: "Validation task", render: r => r.validation_task?.replaceAll("_"," ") ?? "—" },
           { key: "created", label: "Created", align: "right", sortAccessor: (r) => r.created_at, render: (r) => (
             <span className="font-mono text-[11px] text-muted-foreground">{new Date(r.created_at).toLocaleString()}</span>
           )},

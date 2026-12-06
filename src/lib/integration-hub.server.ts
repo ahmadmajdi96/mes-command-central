@@ -127,6 +127,7 @@ const reviewReply = z.object({
   peer: z.enum(["PLMS", "RMS", "QMS"]),
   decision: z.enum(["approved", "declined"]).nullable(),
   reviewer_id: z.string().uuid().nullable(),
+  reviewer_submission: z.record(z.string(),z.string()).nullable().optional(),
 });
 
 async function sendValidation(m: any) {
@@ -144,7 +145,7 @@ async function sendValidation(m: any) {
     if (!res.ok) throw new Error(`Validation endpoint returned HTTP ${res.status}`);
     const reply = reviewReply.parse(await res.json());
     if (reply.peer !== m.system || reply.request_id !== m.entity_id) throw new Error("Unexpected validation receipt");
-    const { error } = await db.rpc("oms_record_review", { _id: reply.request_id, _peer: reply.peer, _decision: reply.decision, _reviewer: reply.reviewer_id });
+    const { error } = await db.rpc("oms_record_dossier_receipt", { _id: reply.request_id, _peer: reply.peer, _decision: reply.decision, _reviewer: reply.reviewer_id, _submission: reply.reviewer_submission ?? null });
     if (error) throw new Error(error.message);
     return true;
   } catch (error) {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Trash2, Upload, FileText, X } from "lucide-react";
+import { Plus, Trash2, Upload, FileText, ImagePlus, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { productTypeOptions } from "@/lib/oms-db";
@@ -19,6 +19,7 @@ export type NewProductValues = {
   reorder_point: number;
   specifications: string[];
   acceptance_criteria: string[];
+  image: File | null;
   files: File[];
 };
 
@@ -35,6 +36,14 @@ export function NewProductDialog({
   const [critDraft, setCritDraft] = useState("");
 
   useEffect(() => { if (open) { setV(seed()); setSpecDraft(""); setCritDraft(""); } }, [open]);
+
+  const [imageUrl, setImageUrl] = useState("");
+  useEffect(() => {
+    if (!v.image) { setImageUrl(""); return; }
+    const url = URL.createObjectURL(v.image);
+    setImageUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [v.image]);
 
   const addSpec = () => {
     const t = specDraft.trim();
@@ -54,6 +63,7 @@ export function NewProductDialog({
 
   const submit = async () => {
     if (!["required","skip"].includes(v.validation)) return toast.error("Choose whether this product requires validation");
+    if (!v.image) return toast.error("Choose a product image");
     if (!v.sku.trim()) return toast.error("SKU is required");
     if (!v.name.trim()) return toast.error("Name is required");
     if (!(v.sale_price >= 0) || Number.isNaN(v.sale_price)) return toast.error("Sale price must be non-negative");
@@ -71,12 +81,22 @@ export function NewProductDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0">
+    <Dialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
+      <DialogContent className="w-[min(96vw,64rem)] sm:max-w-5xl max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b border-border px-5 py-4 text-left sm:px-6">
           <DialogTitle>New Product</DialogTitle>
         </DialogHeader>
         <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+          <label className="flex cursor-pointer items-center gap-4 rounded-lg border border-border bg-muted/25 p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary">
+            <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-md border bg-card text-muted-foreground">
+              {imageUrl ? <img src={imageUrl} alt="Product preview" className="size-full object-contain" /> : <ImagePlus aria-hidden className="size-6" />}
+            </span>
+            <span className="min-w-0"><span className="block text-sm font-semibold">Product image *</span>
+              <span className="mt-1 block truncate text-sm text-muted-foreground">{v.image?.name || "Choose a JPG, PNG or WebP image"}</span>
+            </span>
+            <input type="file" aria-label="Product image" required accept="image/jpeg,image/png,image/webp" className="sr-only"
+              onChange={e => { const file = e.target.files?.[0]; if (file) setV(s => ({ ...s, image: file })); e.target.value = ""; }} />
+          </label>
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">Product validation <span className="text-muted-foreground">*</span></legend>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -131,7 +151,7 @@ export function NewProductDialog({
 
         </div>
         <DialogFooter className="flex-row justify-end gap-2 border-t border-border bg-card px-5 py-3 sm:px-6">
-          <button onClick={() => onOpenChange(false)} className="min-h-9 rounded-md border border-border px-3 text-sm hover:bg-muted">Cancel</button>
+          <button disabled={busy} onClick={() => onOpenChange(false)} className="min-h-9 rounded-md border border-border px-3 text-sm hover:bg-muted">Cancel</button>
           <button onClick={submit} disabled={busy}
             className="min-h-9 rounded-md bg-foreground px-4 text-sm font-semibold text-background hover:opacity-85 disabled:opacity-50">
             {busy ? "Saving…" : "Create product"}
@@ -146,7 +166,7 @@ function seed(): NewProductValues {
   return {
     validation: "", sku: "", name: "", description: "", uom: "EA", type: "finished",
     standard_cost: 0, sale_price: 0, lead_time: 0, batching_limit: 0, reorder_point: 0,
-    specifications: [], acceptance_criteria: [], files: [],
+    specifications: [], acceptance_criteria: [], image: null, files: [],
   };
 }
 

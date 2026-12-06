@@ -110,30 +110,37 @@ function ProductsList() {
         open={openNew}
         onOpenChange={setOpenNew}
         onSubmit={async (v) => {
-          const product = await createProduct.mutateAsync({
-            validation_required: v.validation === "required",
-            sku: v.sku, name: v.name, description: v.description || null,
-            uom: v.uom || "EA", type: v.type || "finished",
-            standard_cost: v.standard_cost || 0, lead_time: v.lead_time || 0,
-            batching_limit: v.batching_limit || 0,
-            reorder_point: v.reorder_point || 0,
-            sale_price: v.sale_price || 0,
-            specifications: v.specifications,
-            acceptance_criteria: v.acceptance_criteria,
-          });
-          toast.success(v.validation === "required" ? "Product created. PLMS, RMS and QMS reviews queued." : "Product created and available for orders");
-
-          let attachments: Array<{ path: string; name: string; size: number; type: string; uploaded_at: string }> = [];
-          if (v.files.length > 0) {
-            try {
-              attachments = await uploadProductFiles(product.id, v.files);
-              await supabase.from("products").update({ attachments } as never).eq("id", product.id);
-              toast.success(`${attachments.length} file(s) uploaded`);
-            } catch (e) {
-              toast.error(e instanceof Error ? `Upload failed: ${e.message}` : "Upload failed");
+          if (!v.image) throw new Error("Choose a product image");
+          if (!["image/jpeg", "image/png", "image/webp"].includes(v.image.type)) throw new Error("Use a JPG, PNG or WebP image");
+          try {
+            const bitmap = await createImageBitmap(v.image);
+            bitmap.close();
+          } catch { throw new Error("This image cannot be displayed. Choose another image."); }
+          const id = crypto.randomUUID();
+          const staged = await uploadProductFiles(id + "/intake", [v.image, ...v.files]);
+          const attachments = staged.map((file, i) => ({ ...file, purpose: i === 0 ? "product_image" : "document" }));
+          try {
+            await createProduct.mutateAsync({
+              id, attachments,
+              validation_required: v.validation === "required",
+              sku: v.sku, name: v.name, description: v.description || null,
+              uom: v.uom || "EA", type: v.type || "finished",
+              standard_cost: v.standard_cost || 0, lead_time: v.lead_time || 0,
+              batching_limit: v.batching_limit || 0,
+              reorder_point: v.reorder_point || 0,
+              sale_price: v.sale_price || 0,
+              specifications: v.specifications,
+              acceptance_criteria: v.acceptance_criteria,
+            });
+          } catch (error) {
+            // A response can be lost after commit. Only discard files when the database
+            // returned a definitive SQL failure for this insert.
+            if (error && typeof error === "object" && "code" in error && /^[0-9A-Z]{5}$/.test(String(error.code))) {
+              await supabase.storage.from("product-attachments").remove(staged.map(file => file.path));
             }
+            throw error instanceof Error ? error : new Error(error && typeof error === "object" && "message" in error ? String(error.message) : "Product could not be saved");
           }
-
+          toast.success(v.validation === "required" ? "Product created and submitted for validation." : "Product created and available for orders");
         }}
       />
     </div>

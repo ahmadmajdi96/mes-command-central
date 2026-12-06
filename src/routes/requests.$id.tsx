@@ -1,6 +1,8 @@
+import { ValidationReviewTrail } from "@/components/validation-review-trail";
+import { OmsRequestDossier, type DossierAction } from "@/components/oms-request-dossier";
 import { useOperationAccess } from "@/lib/permissions";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, RefreshCw, Send, Inbox, ExternalLink } from "lucide-react";
 import { PageHeader } from "@/components/page-shell";
@@ -8,8 +10,6 @@ import { StatusPill } from "@/components/status-pill";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
-  useApproveRequest,
-  useRejectRequest,
   useStartRequestReview,
   deliverRequestToQc,
   type ProductRequest,
@@ -57,11 +57,11 @@ function RequestDetailPage() {
   const router = useRouter();
   const req = useRequest(id);
   const events = useRequestEvents(id);
-  const approve = useApproveRequest();
-  const reject = useRejectRequest();
+  const [dossier, setDossier] = useState<{request:ProductRequest;action:DossierAction} | null>(null);
+
   const start = useStartRequestReview();
   const access = useOperationAccess("requests");
-  const saving = start.isPending || approve.isPending || reject.isPending;
+  const saving = start.isPending;
 
   useEffect(() => {
     const ch = supabase
@@ -104,6 +104,7 @@ function RequestDetailPage() {
 
   return (
     <div className="space-y-5">
+      {dossier && <OmsRequestDossier request={dossier.request} action={dossier.action} close={()=>setDossier(null)}/>}
       <PageHeader
         title={r.title}
         subtitle={`${r.number} · ${r.direction}`}
@@ -118,13 +119,14 @@ function RequestDetailPage() {
             {access.update && r.direction === "inbound" && !r.validation_task && ["pending","in_review"].includes(r.status) && (
               <>
                 {r.status === "pending" && <button disabled={saving} className="rounded-md border border-border px-2 py-1.5 text-xs" onClick={() => start.mutate(r.id)}>Start review</button>}
-                  <button disabled={saving} onClick={() => approve.mutate({ id: r.id })}
+                  <button disabled={saving} onClick={() => setDossier({request:r,action:"approved"})}
                   className="rounded-lg border border-success/40 bg-success/10 px-3 py-1.5 text-xs text-success">Approve</button>
-                <button disabled={saving} onClick={() => reject.mutate({ id: r.id })}
+                <button disabled={saving} onClick={() => setDossier({request:r,action:"declined"})}
                   className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">Decline</button>
 
               </>
             )}
+            <button onClick={() => setDossier({request:r,action:"view"})} className="min-h-8 rounded-md border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted">View dossier</button>
             {r.product_id && (
               <Link to="/products/$productId" params={{ productId: r.product_id }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-xs hover:text-primary hover:border-primary/40">
@@ -135,6 +137,7 @@ function RequestDetailPage() {
         }
       />
 
+      {r.validation_task && r.product_id && <section className="space-y-3 rounded-lg border bg-card p-5"><h2 className="text-base font-semibold">Product validation reviews</h2><ValidationReviewTrail productId={r.product_id}/></section>}
       <div className="grid gap-4 md:grid-cols-3">
         <Field label="Status"><StatusPill status={r.status} /></Field>
         {r.validation_task && <Field label="Validation task">{r.validation_task.replace("_"," ")}</Field>}
