@@ -1,3 +1,4 @@
+import { ApsOrderProgress } from "@/components/aps-order-progress";
 import { CreatedTime, RecordRegister } from "@/components/record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Edit, Trash2, XCircle, Truck } from "lucide-react";
@@ -245,6 +246,7 @@ function OrderDetail() {
         )}
       </Panel>
 
+      <ApsOrderProgress orderId={so.id} />
       <OrderOrchestrationPanel order={so as any} lines={lines as any} />
 
       <OrderStockPanel orderId={so.id} lines={lines as any} />

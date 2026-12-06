@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { pushToSister } from "./integrations-client";
+import { isRegistrationStage } from "./request-register";
 import { logAudit } from "./oms-db";
 import { addRequestEvent } from "./request-events-db";
 import { createRoutingsFromSteps } from "./product-routings-db";
@@ -27,7 +28,19 @@ export function useProductRequests() {
         .order("created_at", { ascending: false })
         .limit(500);
       if (error) throw error;
-      return data ?? [];
+      if (data.length < 500) return data;
+
+      // Reviews from a single registration share a timestamp and can straddle the list limit.
+      const boundary = data[data.length - 1].created_at;
+      const productIds = [...new Set(data.filter(r => r.created_at === boundary && isRegistrationStage(r))
+        .map(r => r.product_id!))];
+      if (!productIds.length) return data;
+      const { data: siblings, error: siblingError } = await supabase.from("product_requests").select("*")
+        .in("product_id", productIds).eq("direction", "outbound").eq("kind", "new_product")
+        .not("validation_task", "is", null);
+      if (siblingError) throw siblingError;
+      const visible = new Set(data.map(r => r.id));
+      return [...data, ...siblings.filter(r => !visible.has(r.id))];
     },
   });
 }
