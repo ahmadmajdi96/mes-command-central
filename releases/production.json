@@ -1,6 +1,6 @@
 {
-  "image": "ghcr.io/ahmadmajdi96/mes-command-central@sha256:3253ed7a6d6e9477503e2d3ac3897ffc43bf63e8e0b233ebe6ffdb218880fcea",
-  "commit": "6ae1b86a19d1cf1783b74c12ea9f83fa5f1dd0e8",
+  "image": "ghcr.io/ahmadmajdi96/mes-command-central@sha256:15bc55d00448aee43fc211b5b77df2481addd162f03605c0a19cb0487061a828",
+  "commit": "f99afec51558aa4406e0b767f4bbd9124f004c82",
   "environment": "production",
   "ref": "refs/heads/main"
 }
