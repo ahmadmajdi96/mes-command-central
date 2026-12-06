@@ -47,6 +47,15 @@ for channel,ns,suffix,issuer in [('dev','development','apps.dev.cortanexai.com',
   uri strip_prefix /auth/v1
   reverse_proxy 127.0.0.1:9999
  }
+ @reviewFile {
+  method GET HEAD
+  path /storage/v1/object/sign/product-attachments/*
+  query token=*
+ }
+ handle @reviewFile {
+  uri strip_prefix /storage/v1
+  reverse_proxy 127.0.0.1:5000
+ }
  handle @valid {
   handle_path /auth/v1/* { reverse_proxy 127.0.0.1:9999 }
   handle_path /rest/v1/* { reverse_proxy 127.0.0.1:3001 }
