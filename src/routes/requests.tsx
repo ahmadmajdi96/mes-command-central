@@ -1,4 +1,5 @@
 import { OmsRequestDossier, type DossierAction } from "@/components/oms-request-dossier";
+import { groupRegistrationRequests } from "@/lib/request-register";
 import { useOperationAccess } from "@/lib/permissions";
 import { CreatedTime, useRecordFilters } from "@/components/record-filters";
 import { createFileRoute, Link, Outlet, useMatch } from "@tanstack/react-router";
@@ -40,7 +41,8 @@ function RequestsLayout() {
 }
 function RequestsPage() {
   const [dir, setDir] = useState<RequestDirection | "all">("all");
-  const { data: rows = [], isLoading, refetch } = useProductRequests();
+  const { data, isLoading, refetch } = useProductRequests();
+  const rows = useMemo(() => groupRegistrationRequests(data ?? []), [data]);
   const [dossier, setDossier] = useState<{request:ProductRequest;action:DossierAction} | null>(null);
 
   const start = useStartRequestReview();
@@ -81,6 +83,13 @@ function RequestsPage() {
     else toast.error(`Failed: ${"error" in res ? res.error : "unknown"}`);
     refetch();
   };
+
+  function requestLink(r: ProductRequest, className: string, children: React.ReactNode) {
+    if ("stageNumbers" in r) {
+      return <button type="button" className={className + " text-left"} onClick={() => setDossier({request:r,action:"view"})}>{children}</button>;
+    }
+    return <Link to="/requests/$id" params={{id:r.id}} className={className}>{children}</Link>;
+  }
 
   const actions = (r: ProductRequest) => (
             <div className="flex flex-wrap items-center gap-2 lg:justify-end">
@@ -154,10 +163,10 @@ function RequestsPage() {
         empty={isLoading ? "Loading…" : rows.length ? "No matching requests" : "No requests yet"}
         mobileRow={r => <article className="space-y-2.5 px-4 py-3">
           <div className="flex items-start justify-between gap-2">
-            <Link to="/requests/$id" params={{ id:r.id }} className="min-w-0 hover:underline">
+            {requestLink(r, "min-w-0 hover:underline", <>
               <span className="block font-mono text-xs text-primary">{r.number}</span>
               <span className="mt-0.5 block break-words text-sm font-semibold">{r.title}</span>
-            </Link>
+            </>)}
             <StatusPill status={r.status} />
           </div>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -169,11 +178,11 @@ function RequestsPage() {
         </article>}
         columns={[
           { key: "number", label: "Request", sortAccessor: (r) => r.number, render: (r) => (
-            <Link to="/requests/$id" params={{id:r.id}} className="group block min-w-40 max-w-sm">
+            requestLink(r, "group block min-w-40 max-w-sm", <>
               <span className="block font-mono text-xs text-primary">{r.number}</span>
               <span className="mt-0.5 block text-sm font-medium leading-snug group-hover:underline">{r.title}</span>
               {r.description && <span className="mt-1 block text-xs text-muted-foreground">{r.description}</span>}
-            </Link>
+            </>)
           )},
           { key: "direction", label: "Direction", sortAccessor: (r) => r.direction, render: (r) => (
             <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">

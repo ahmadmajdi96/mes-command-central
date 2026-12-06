@@ -127,6 +127,13 @@
       "when": 1796533200001,
       "tag": "0017_product_intake_media",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796540000000,
+      "tag": "0018_aps_sales_order",
+      "breakpoints": true
     }
   ]
 }

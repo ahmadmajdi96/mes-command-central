@@ -41,6 +41,8 @@ import { Route as ProductsProductIdRouteImport } from './routes/products.$produc
 import { Route as RequestsIdRouteImport } from './routes/requests.$id'
 import { Route as ReturnsIndexRouteImport } from './routes/returns.index'
 import { Route as ReturnsReturnIdRouteImport } from './routes/returns.$returnId'
+import { Route as ApiPublicApsOrderEligibilityRouteImport } from './routes/api/public/aps-order-eligibility'
+import { Route as ApiPublicApsOrderStatusRouteImport } from './routes/api/public/aps-order-status'
 import { Route as ApiPublicReviewFileRouteImport } from './routes/api/public/review-file'
 import { Route as ApiPublicIntegrationsSystemRouteImport } from './routes/api/public/integrations.$system'
 import { Route as ApiPublicIntegrationsScheduledRouteImport } from './routes/api/public/integrations.scheduled'
@@ -209,6 +211,17 @@ const ReturnsReturnIdRoute = ReturnsReturnIdRouteImport.update({
   path: '/returns/$returnId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicApsOrderEligibilityRoute =
+  ApiPublicApsOrderEligibilityRouteImport.update({
+    id: '/api/public/aps-order-eligibility',
+    path: '/api/public/aps-order-eligibility',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicApsOrderStatusRoute = ApiPublicApsOrderStatusRouteImport.update({
+  id: '/api/public/aps-order-status',
+  path: '/api/public/aps-order-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicReviewFileRoute = ApiPublicReviewFileRouteImport.update({
   id: '/api/public/review-file',
   path: '/api/public/review-file',
@@ -280,6 +293,8 @@ export interface FileRoutesByFullPath {
   '/production-orders/': typeof ProductionOrdersIndexRoute
   '/products/': typeof ProductsIndexRoute
   '/returns/': typeof ReturnsIndexRoute
+  '/api/public/aps-order-eligibility': typeof ApiPublicApsOrderEligibilityRoute
+  '/api/public/aps-order-status': typeof ApiPublicApsOrderStatusRoute
   '/api/public/review-file': typeof ApiPublicReviewFileRoute
   '/api/public/integrations/$system': typeof ApiPublicIntegrationsSystemRoute
   '/api/public/integrations/scheduled': typeof ApiPublicIntegrationsScheduledRoute
@@ -321,6 +336,8 @@ export interface FileRoutesByTo {
   '/production-orders': typeof ProductionOrdersIndexRoute
   '/products': typeof ProductsIndexRoute
   '/returns': typeof ReturnsIndexRoute
+  '/api/public/aps-order-eligibility': typeof ApiPublicApsOrderEligibilityRoute
+  '/api/public/aps-order-status': typeof ApiPublicApsOrderStatusRoute
   '/api/public/review-file': typeof ApiPublicReviewFileRoute
   '/api/public/integrations/$system': typeof ApiPublicIntegrationsSystemRoute
   '/api/public/integrations/scheduled': typeof ApiPublicIntegrationsScheduledRoute
@@ -363,6 +380,8 @@ export interface FileRoutesById {
   '/production-orders/': typeof ProductionOrdersIndexRoute
   '/products/': typeof ProductsIndexRoute
   '/returns/': typeof ReturnsIndexRoute
+  '/api/public/aps-order-eligibility': typeof ApiPublicApsOrderEligibilityRoute
+  '/api/public/aps-order-status': typeof ApiPublicApsOrderStatusRoute
   '/api/public/review-file': typeof ApiPublicReviewFileRoute
   '/api/public/integrations/$system': typeof ApiPublicIntegrationsSystemRoute
   '/api/public/integrations/scheduled': typeof ApiPublicIntegrationsScheduledRoute
@@ -406,6 +425,8 @@ export interface FileRouteTypes {
     | '/production-orders/'
     | '/products/'
     | '/returns/'
+    | '/api/public/aps-order-eligibility'
+    | '/api/public/aps-order-status'
     | '/api/public/review-file'
     | '/api/public/integrations/$system'
     | '/api/public/integrations/scheduled'
@@ -447,6 +468,8 @@ export interface FileRouteTypes {
     | '/production-orders'
     | '/products'
     | '/returns'
+    | '/api/public/aps-order-eligibility'
+    | '/api/public/aps-order-status'
     | '/api/public/review-file'
     | '/api/public/integrations/$system'
     | '/api/public/integrations/scheduled'
@@ -488,6 +511,8 @@ export interface FileRouteTypes {
     | '/production-orders/'
     | '/products/'
     | '/returns/'
+    | '/api/public/aps-order-eligibility'
+    | '/api/public/aps-order-status'
     | '/api/public/review-file'
     | '/api/public/integrations/$system'
     | '/api/public/integrations/scheduled'
@@ -529,6 +554,8 @@ export interface RootRouteChildren {
   ProductionOrdersIndexRoute: typeof ProductionOrdersIndexRoute
   ProductsIndexRoute: typeof ProductsIndexRoute
   ReturnsIndexRoute: typeof ReturnsIndexRoute
+  ApiPublicApsOrderEligibilityRoute: typeof ApiPublicApsOrderEligibilityRoute
+  ApiPublicApsOrderStatusRoute: typeof ApiPublicApsOrderStatusRoute
   ApiPublicReviewFileRoute: typeof ApiPublicReviewFileRoute
   ApiPublicIntegrationsSystemRoute: typeof ApiPublicIntegrationsSystemRoute
   ApiPublicIntegrationsScheduledRoute: typeof ApiPublicIntegrationsScheduledRoute
@@ -764,6 +791,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReturnsReturnIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/aps-order-eligibility': {
+      id: '/api/public/aps-order-eligibility'
+      path: '/api/public/aps-order-eligibility'
+      fullPath: '/api/public/aps-order-eligibility'
+      preLoaderRoute: typeof ApiPublicApsOrderEligibilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/aps-order-status': {
+      id: '/api/public/aps-order-status'
+      path: '/api/public/aps-order-status'
+      fullPath: '/api/public/aps-order-status'
+      preLoaderRoute: typeof ApiPublicApsOrderStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/review-file': {
       id: '/api/public/review-file'
       path: '/api/public/review-file'
@@ -860,6 +901,8 @@ const rootRouteChildren: RootRouteChildren = {
   ProductionOrdersIndexRoute: ProductionOrdersIndexRoute,
   ProductsIndexRoute: ProductsIndexRoute,
   ReturnsIndexRoute: ReturnsIndexRoute,
+  ApiPublicApsOrderEligibilityRoute: ApiPublicApsOrderEligibilityRoute,
+  ApiPublicApsOrderStatusRoute: ApiPublicApsOrderStatusRoute,
   ApiPublicReviewFileRoute: ApiPublicReviewFileRoute,
   ApiPublicIntegrationsSystemRoute: ApiPublicIntegrationsSystemRoute,
   ApiPublicIntegrationsScheduledRoute: ApiPublicIntegrationsScheduledRoute,

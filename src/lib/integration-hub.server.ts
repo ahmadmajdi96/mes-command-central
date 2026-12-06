@@ -156,8 +156,37 @@ async function sendValidation(m: any) {
   }
 }
 
+async function sendApsOrder(m: any) {
+  const db = await admin();
+  const attempts = m.attempts + 1;
+  let failure: string | null = null;
+  try {
+    const target = new URL(process.env.OMS_APS_ORDER_URL || "");
+    const key = process.env.OMS_APS_ORDER_SECRET;
+    if (!key || key.length < 32) throw new Error("APS signing unavailable");
+    if (target.protocol !== "https:" && !(target.protocol === "http:" && target.hostname === "127.0.0.1"))
+      throw new Error("APS endpoint requires HTTPS");
+    const body = JSON.stringify({...m.payload,sent_at:Date.now()});
+    const res = await fetch(target, {method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
+      headers:{"content-type":"application/json","x-signature":sign(body,key)}, body});
+    if (!res.ok) throw new Error(`APS returned HTTP ${res.status}`);
+    if ((await res.json()).order_id !== m.entity_id) throw new Error("APS receipt did not match the order");
+  } catch (err) {
+    failure = err instanceof Error ? err.message : "APS delivery failed";
+  }
+  const now = new Date();
+  const {error} = await db.from("integration_messages").update({
+    status: failure ? "failed" : "sent", attempts, error:failure,
+    next_retry_at: failure ? new Date(now.getTime() + 60000 * 2 ** Math.min(attempts, 6)).toISOString() : null,
+    processed_at: failure ? null : now.toISOString(),
+  }).eq("id",m.id).neq("status","sent");
+  if (error) throw new Error("Unable to persist APS delivery outcome");
+  return !failure;
+}
+
 async function sendOne(m: any, ep: any, secret: string) {
   const db = await admin();
+  if (m.system === "APS" && m.message_type === "aps.sales_order") return sendApsOrder(m);
   if (m.message_type === "product.validation") return sendValidation(m);
   if (!ep?.url || !ep.enabled) {
     await db.from("integration_messages").update({ status: "held", error: "Endpoint has no address or is turned off" }).eq("id", m.id);
