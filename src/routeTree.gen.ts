@@ -41,6 +41,7 @@ import { Route as ProductsProductIdRouteImport } from './routes/products.$produc
 import { Route as RequestsIdRouteImport } from './routes/requests.$id'
 import { Route as ReturnsIndexRouteImport } from './routes/returns.index'
 import { Route as ReturnsReturnIdRouteImport } from './routes/returns.$returnId'
+import { Route as ApiPublicReviewFileRouteImport } from './routes/api/public/review-file'
 import { Route as ApiPublicIntegrationsSystemRouteImport } from './routes/api/public/integrations.$system'
 import { Route as ApiPublicIntegrationsScheduledRouteImport } from './routes/api/public/integrations.scheduled'
 import { Route as ApiPublicOmsOrdersRouteImport } from './routes/api/public/oms.orders'
@@ -208,6 +209,11 @@ const ReturnsReturnIdRoute = ReturnsReturnIdRouteImport.update({
   path: '/returns/$returnId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicReviewFileRoute = ApiPublicReviewFileRouteImport.update({
+  id: '/api/public/review-file',
+  path: '/api/public/review-file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicIntegrationsSystemRoute =
   ApiPublicIntegrationsSystemRouteImport.update({
     id: '/api/public/integrations/$system',
@@ -274,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/production-orders/': typeof ProductionOrdersIndexRoute
   '/products/': typeof ProductsIndexRoute
   '/returns/': typeof ReturnsIndexRoute
+  '/api/public/review-file': typeof ApiPublicReviewFileRoute
   '/api/public/integrations/$system': typeof ApiPublicIntegrationsSystemRoute
   '/api/public/integrations/scheduled': typeof ApiPublicIntegrationsScheduledRoute
   '/api/public/oms/orders': typeof ApiPublicOmsOrdersRoute
@@ -314,6 +321,7 @@ export interface FileRoutesByTo {
   '/production-orders': typeof ProductionOrdersIndexRoute
   '/products': typeof ProductsIndexRoute
   '/returns': typeof ReturnsIndexRoute
+  '/api/public/review-file': typeof ApiPublicReviewFileRoute
   '/api/public/integrations/$system': typeof ApiPublicIntegrationsSystemRoute
   '/api/public/integrations/scheduled': typeof ApiPublicIntegrationsScheduledRoute
   '/api/public/oms/orders': typeof ApiPublicOmsOrdersRoute
@@ -355,6 +363,7 @@ export interface FileRoutesById {
   '/production-orders/': typeof ProductionOrdersIndexRoute
   '/products/': typeof ProductsIndexRoute
   '/returns/': typeof ReturnsIndexRoute
+  '/api/public/review-file': typeof ApiPublicReviewFileRoute
   '/api/public/integrations/$system': typeof ApiPublicIntegrationsSystemRoute
   '/api/public/integrations/scheduled': typeof ApiPublicIntegrationsScheduledRoute
   '/api/public/oms/orders': typeof ApiPublicOmsOrdersRoute
@@ -397,6 +406,7 @@ export interface FileRouteTypes {
     | '/production-orders/'
     | '/products/'
     | '/returns/'
+    | '/api/public/review-file'
     | '/api/public/integrations/$system'
     | '/api/public/integrations/scheduled'
     | '/api/public/oms/orders'
@@ -437,6 +447,7 @@ export interface FileRouteTypes {
     | '/production-orders'
     | '/products'
     | '/returns'
+    | '/api/public/review-file'
     | '/api/public/integrations/$system'
     | '/api/public/integrations/scheduled'
     | '/api/public/oms/orders'
@@ -477,6 +488,7 @@ export interface FileRouteTypes {
     | '/production-orders/'
     | '/products/'
     | '/returns/'
+    | '/api/public/review-file'
     | '/api/public/integrations/$system'
     | '/api/public/integrations/scheduled'
     | '/api/public/oms/orders'
@@ -517,6 +529,7 @@ export interface RootRouteChildren {
   ProductionOrdersIndexRoute: typeof ProductionOrdersIndexRoute
   ProductsIndexRoute: typeof ProductsIndexRoute
   ReturnsIndexRoute: typeof ReturnsIndexRoute
+  ApiPublicReviewFileRoute: typeof ApiPublicReviewFileRoute
   ApiPublicIntegrationsSystemRoute: typeof ApiPublicIntegrationsSystemRoute
   ApiPublicIntegrationsScheduledRoute: typeof ApiPublicIntegrationsScheduledRoute
   ApiPublicOmsOrdersRoute: typeof ApiPublicOmsOrdersRoute
@@ -751,6 +764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReturnsReturnIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/review-file': {
+      id: '/api/public/review-file'
+      path: '/api/public/review-file'
+      fullPath: '/api/public/review-file'
+      preLoaderRoute: typeof ApiPublicReviewFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/integrations/$system': {
       id: '/api/public/integrations/$system'
       path: '/api/public/integrations/$system'
@@ -840,6 +860,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProductionOrdersIndexRoute: ProductionOrdersIndexRoute,
   ProductsIndexRoute: ProductsIndexRoute,
   ReturnsIndexRoute: ReturnsIndexRoute,
+  ApiPublicReviewFileRoute: ApiPublicReviewFileRoute,
   ApiPublicIntegrationsSystemRoute: ApiPublicIntegrationsSystemRoute,
   ApiPublicIntegrationsScheduledRoute: ApiPublicIntegrationsScheduledRoute,
   ApiPublicOmsOrdersRoute: ApiPublicOmsOrdersRoute,

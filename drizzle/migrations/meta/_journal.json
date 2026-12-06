@@ -113,6 +113,20 @@
       "when": 1796445000001,
       "tag": "0015_register_creation_time",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796533200000,
+      "tag": "0016_staged_review_dossier",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796533200001,
+      "tag": "0017_product_intake_media",
+      "breakpoints": true
     }
   ]
 }

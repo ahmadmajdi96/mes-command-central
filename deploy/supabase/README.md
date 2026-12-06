@@ -21,3 +21,11 @@ App-to-backend and ingress-to-app HTTPS verifies the namespace CA. Dev/staging b
 To enable Studio temporarily, use an authorized kubeconfig and run `python3 deploy/supabase/admin-tools.py development --minutes 30` (or staging / manuqube). Use --off to stop early or omit flags to check status. The tools stop on expiry; data services remain online without a database restart. A paused dashboard returns an authenticated 503 explanation.
 
 Signup is disabled. Bootstrap confirmed admin accounts through the protected owner procedure and explicitly grant the admin role. Admin-created users receive temporary credentials in Settings → Users and must reset them. SMTP has not been configured: invitation, verification and password-reset email delivery require a provider and delivery tests before use. Keep cloud untouched until any future migration has verified exports and acceptance tests.
+
+## Product validation handoff
+
+For new products requiring validation, OMS delivers the creation snapshot to PLMS first. Its engineering decision unlocks RMS, which receives that snapshot and the PLMS submission. RMS approval unlocks QMS with both prior submissions. After the next scheduler poll, the QMS decision and completed form are recorded in OMS. A decline leaves the sales-order gate closed. Products already in review before this migration keep their original requests and delivery order.
+
+The recipient portal checks the caller's access to the request before asking OMS for an attachment link. OMS verifies the peer signature and the file's membership in the request snapshot. Links expire after five minutes. Set `OMS_REVIEW_ORIGIN` in each peer to the OMS server origin and `OMS_REVIEW_PUBLIC_STORAGE_URL` in OMS to the browser-accessible base URL ending in `/storage/v1/`. For local or QA testing, set both to the corresponding test environment. The existing per-peer validation secrets are used for both receipt delivery and attachment authorization.
+
+Apply each peer's submission migration and deploy the corresponding receiver and form before enabling the staged OMS release. Apply OMS migrations 0016 and 0017 with its updated frontend and dispatch worker. Keep the real attachment bucket private. The OMS migration and product-creation form must be available together because authenticated product inserts require a verified image.
