@@ -140,7 +140,7 @@ function POList() {
             options: products.map((p) => ({ value: p.id, label: `${p.sku} — ${p.name}` })) },
           { name: "sales_order_id", label: "Sales Order (optional)", type: "select",
             options: orders.map((o: { id: string; number: string }) => ({ value: o.id, label: o.number })) },
-          { name: "qty", label: "Quantity", type: "number", required: true, step: 1 },
+          { name: "qty", label: "Quantity", type: "number", required: true, min: 1, step: 1 },
           { name: "priority", label: "Priority (1-5)", type: "number", step: 1 },
           { name: "planned_start", label: "Planned start", type: "date" },
           { name: "planned_end", label: "Planned end", type: "date" },

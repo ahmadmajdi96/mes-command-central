@@ -170,7 +170,8 @@ async function sendApsOrder(m: any) {
     const res = await fetch(target, {method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
       headers:{"content-type":"application/json","x-signature":sign(body,key)}, body});
     if (!res.ok) throw new Error(`APS returned HTTP ${res.status}`);
-    if ((await res.json()).order_id !== m.entity_id) throw new Error("APS receipt did not match the order");
+    const receipt = await res.json();
+    if (receipt.order_id !== m.entity_id || (m.message_type === "aps.production_order" && receipt.order_type !== "production_order")) throw new Error("APS receipt did not match the order");
   } catch (err) {
     failure = err instanceof Error ? err.message : "APS delivery failed";
   }
@@ -186,7 +187,7 @@ async function sendApsOrder(m: any) {
 
 async function sendOne(m: any, ep: any, secret: string) {
   const db = await admin();
-  if (m.system === "APS" && m.message_type === "aps.sales_order") return sendApsOrder(m);
+  if (m.system === "APS" && ["aps.sales_order","aps.production_order"].includes(m.message_type)) return sendApsOrder(m);
   if (m.message_type === "product.validation") return sendValidation(m);
   if (!ep?.url || !ep.enabled) {
     await db.from("integration_messages").update({ status: "held", error: "Endpoint has no address or is turned off" }).eq("id", m.id);

@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const timestamp = z.string().datetime({offset:true});
 const receipt = z.object({
-  order_id: z.string().uuid(),
+  order_type:z.enum(["sales_order","production_order"]).optional(), order_id: z.string().uuid(),
   revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   status: z.enum(["received","accepted","scheduled","declined","in_production"]),
   occurred_at: timestamp,
@@ -26,6 +26,6 @@ export const Route = createFileRoute("/api/public/aps-order-status")({
     const {data,error} = await supabaseAdmin.rpc("oms_record_aps_order_status", {_event:event});
     if (error) return new Response("Unable to store APS status", {status:503});
     if (!data) return new Response("Unknown order or conflicting revision", {status:409});
-    return Response.json({order_id:event.order_id, revision:event.revision});
+    return Response.json({order_type:event.order_type, order_id:event.order_id, revision:event.revision});
   }}},
 });
